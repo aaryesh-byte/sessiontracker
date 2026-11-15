@@ -1405,15 +1405,10 @@ input:focus, select:focus, textarea:focus {
   padding: 12px;
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid var(--border-razor);
-  border-left: 3px solid var(--primary);
+  border-left: 3px solid #38bdf8;
   border-radius: var(--radius-md);
   margin-bottom: 10px;
   transition: all 0.2s ease;
-}
-
-.combo-position-card:nth-child(even) {
-  background: rgba(0, 255, 194, 0.03);
-  border-left-color: #38bdf8;
 }
 
 .session-combo-edit-box {
