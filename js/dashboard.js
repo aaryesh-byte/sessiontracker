@@ -196,6 +196,7 @@ let calSelectedDate = null;
       safeSetTextContent('mConnected', `${avgConnected}%`);
 
       renderStreaks();
+      updateSkaterHeroBanner();
       renderTrainingCalendar();
       renderPersonalBests();
 
@@ -310,6 +311,32 @@ let calSelectedDate = null;
       safeSetTextContent('streakCurrentVal', `${streaks.current} ${streaks.current === 1 ? 'Day' : 'Days'}`);
       safeSetTextContent('streakLongestVal', `${streaks.longest} ${streaks.longest === 1 ? 'Day' : 'Days'}`);
     }
+
+    function updateSkaterHeroBanner() {
+      if (!appState.currentUser) return;
+      const skaterName = appState.currentUser.skaterName || appState.currentUser.username || 'Skater';
+      safeSetTextContent('dashWelcomeTitle', `Welcome back, ${skaterName}`);
+
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      // Calculate current ISO week number
+      const startOfYear = new Date(currentYear, 0, 1);
+      const days = Math.floor((now - startOfYear) / (24 * 60 * 60 * 1000));
+      const weekNumber = Math.ceil((days + startOfYear.getDay() + 1) / 7);
+      safeSetTextContent('dashSessionTag', `Session ID: #RS-${currentYear}-W${weekNumber}`);
+
+      const userSessions = getUserFilteredSessions();
+      const trainingRecords = userSessions.filter(s => (s.sessionType || s.sessiontype) !== 'Rest' && (s.trickName || s.trickname) !== 'Rest Day');
+      const uniqueDays = new Set(trainingRecords.map(s => s.date).filter(Boolean)).size;
+      const uniqueTricks = new Set(trainingRecords.map(s => s.trickName || s.trickname).filter(Boolean)).size;
+
+      const streaks = calculateSkaterStreaks();
+      safeSetTextContent('tileHeroStreak', `${streaks.current} ${streaks.current === 1 ? 'Day' : 'Days'} Active`);
+      safeSetTextContent('tileHeroVolume', `${uniqueDays} Logged ${uniqueDays === 1 ? 'Day' : 'Days'}`);
+      safeSetTextContent('tileHeroTricks', `${uniqueTricks} In Repertoire`);
+    }
+
+    window.updateSkaterHeroBanner = updateSkaterHeroBanner;
 
     function navCalendar(delta) {
       calCurrentMonth += delta;

@@ -533,36 +533,190 @@ header {
   letter-spacing: -0.01em;
 }
 
-/* WELCOME HUD BANNER */
-.welcome-hud-banner {
-  background: linear-gradient(135deg, var(--bg-surface) 50%, rgba(0, 255, 194, 0.06));
-  border: 1px solid rgba(0, 255, 194, 0.25);
+/* SKATER HERO OVERVIEW BANNER (MATCHING REFERENCE UI) */
+.skater-hero-card {
+  background: linear-gradient(145deg, #10151a 0%, #131b1f 60%, rgba(0, 255, 194, 0.05) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: var(--radius-lg);
-  padding: 20px 24px;
+  padding: 26px 28px 20px 28px;
   margin-bottom: 18px;
+  box-shadow: var(--card-shadow);
+  position: relative;
+  overflow: hidden;
+}
+
+.skater-hero-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--primary) 0%, transparent 60%);
+}
+
+.skater-hero-top {
+  margin-bottom: 22px;
+}
+
+.skater-hero-meta {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: 12px;
-  box-shadow: var(--card-shadow);
+  margin-bottom: 10px;
 }
 
-.welcome-hud-title {
-  font-family: var(--font-display);
-  font-size: 1.4rem;
-  font-weight: 800;
-  color: var(--on-surface);
-  letter-spacing: -0.01em;
-}
-
-.welcome-hud-sub {
+.skater-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-family: var(--font-mono);
   font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
   color: var(--primary);
   text-transform: uppercase;
-  margin-top: 2px;
+}
+
+.skater-hero-session-id {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--on-surface-muted);
+  font-weight: 600;
+}
+
+.skater-hero-main-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.skater-hero-name {
+  font-family: var(--font-display);
+  font-size: 2.1rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin-bottom: 6px;
+}
+
+[data-theme="light"] .skater-hero-name {
+  color: var(--on-surface);
+}
+
+.skater-hero-cycle {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--on-surface-muted);
+}
+
+.skater-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.btn-hero-start {
+  width: auto;
+  min-height: 44px;
+  padding: 0 24px;
+  background: var(--primary);
+  color: #061e16;
+  font-weight: 800;
+  font-size: 0.875rem;
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 20px rgba(0, 255, 194, 0.25);
+  white-space: nowrap;
+}
+
+.btn-hero-start:hover {
+  background: var(--primary-dim);
+  transform: translateY(-1px);
+}
+
+/* COMPACT STATUS TILES STRIP */
+.skater-hero-status-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border-razor);
+}
+
+.status-tile {
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+[data-theme="light"] .status-tile {
+  background: rgba(0, 0, 0, 0.03);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+.status-tile-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.status-tile-label {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--on-surface-muted);
+}
+
+.status-tile-val {
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--on-surface);
+  margin-top: 1px;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .skater-hero-status-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .skater-hero-card {
+    padding: 18px 16px;
+  }
+  .skater-hero-name {
+    font-size: 1.5rem;
+  }
+  .skater-hero-main-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+  .skater-hero-actions {
+    flex-direction: column;
+  }
+  .btn-hero-start {
+    width: 100%;
+  }
+  .skater-hero-actions .btn-sync-action {
+    width: 100%;
+    justify-content: center;
+  }
+  .skater-hero-status-strip {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
 }
 
 /* FORM ELEMENTS */
