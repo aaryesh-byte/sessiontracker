@@ -1,11 +1,11 @@
 <div id="tab-tricks" class="tab-content">
   <!-- ADD CUSTOM TRICK CARD -->
   <div class="glass-card custom-tricks-card">
-    <div class="card-title">🛹 Add Custom Trick to Library</div>
+    <div class="card-title">🛹 Add Your Own Trick</div>
     <form id="customTrickForm" onsubmit="handleCustomTrickSubmit(event)">
       <div class="form-group">
-        <label>Custom Trick Name</label>
-        <input type="text" id="custName" placeholder="e.g. Double Butterfly Spin Combo" required>
+        <label>Trick Name</label>
+        <input type="text" id="custName" placeholder="e.g. Double Butterfly Spin" required>
       </div>
       <div class="row-2">
         <div class="form-group">
@@ -19,24 +19,24 @@
           </select>
         </div>
         <div class="form-group">
-          <label>Family Metadata</label>
+          <label>Difficulty Group (Family)</label>
           <select id="custFam">
             <option value="Custom">Custom</option>
-            <option value="A">Family A</option>
-            <option value="B">Family B</option>
-            <option value="C">Family C</option>
-            <option value="D">Family D</option>
-            <option value="E">Family E</option>
+            <option value="A">Group A (Hardest)</option>
+            <option value="B">Group B</option>
+            <option value="C">Group C</option>
+            <option value="D">Group D</option>
+            <option value="E">Group E (Basic)</option>
           </select>
         </div>
       </div>
-      <button type="submit" class="btn" style="margin-top:8px;">Create Custom Trick</button>
+      <button type="submit" class="btn" style="margin-top:8px;">Add Trick</button>
     </form>
   </div>
 
   <!-- MY CUSTOM TRICKS CATALOG CARD -->
   <div class="glass-card custom-tricks-card">
-    <div class="card-title">My Custom Tricks Catalog</div>
+    <div class="card-title">My Created Tricks</div>
     <div id="customTricksList"></div>
   </div>
 </div>

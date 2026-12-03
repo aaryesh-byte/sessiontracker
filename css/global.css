@@ -1674,6 +1674,23 @@ input:focus, select:focus, textarea:focus {
   border-radius: var(--radius-sm);
 }
 
+/* QUICK TRAIN POPUP STYLING */
+.quick-train-modal-card {
+  max-width: 440px;
+  width: 100%;
+  margin: auto;
+  padding: 22px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-razor);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--card-shadow), 0 0 30px var(--primary-glow);
+}
+
+.qt-combo-picker {
+  flex: 1;
+  min-height: 40px;
+}
+
 /* SKELETON LOADING SYSTEM */
 .skeleton {
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 25%, rgba(255, 255, 255, 0.1) 37%, rgba(255, 255, 255, 0.04) 63%);

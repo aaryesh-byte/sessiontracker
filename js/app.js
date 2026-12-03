@@ -5,11 +5,77 @@ let appState = {
       isAuthenticating: false,
       sessions: [],
       customTricks: [],
-                  sessionItems: [],
+      sessionItems: [],
       calcSlots: [],
       deletingTrickId: null,
-      charts: {}
+      charts: {},
+      isQuickTraining: false,
+      activePendingRequestId: null
     };
+
+// TIMEOUT & FAILURE HANDLING HELPER
+// Prevents hanging requests, safely aborts, and lets skaters retry without double submissions
+async function executeWithTimeout(asyncFn, timeoutMs = 12000, operationName = 'Operation') {
+  let timerId = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => {
+      const err = new Error(`${operationName} took longer than expected. Please check your internet connection and try again.`);
+      err.isTimeout = true;
+      reject(err);
+    }, timeoutMs);
+  });
+
+  try {
+    const result = await Promise.race([asyncFn(), timeoutPromise]);
+    clearTimeout(timerId);
+    return result;
+  } catch (error) {
+    clearTimeout(timerId);
+    throw error;
+  }
+}
+
+function showOperationFailureModal(message, retryCallback) {
+  let modal = document.getElementById('operationFailureModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'operationFailureModal';
+    modal.className = 'modal-overlay';
+    document.body.appendChild(modal);
+  }
+
+  modal.innerHTML = `
+    <div class="glass-card" style="max-width:380px; width:100%; text-align:center;">
+      <div style="font-size:2rem; margin-bottom:8px;">⚠️</div>
+      <div class="headline-lg" style="color:var(--accent-coral); margin-bottom:8px;">Task Could Not Finish</div>
+      <p style="font-size:0.875rem; color:var(--on-surface-muted); margin-bottom:16px;">
+        ${message || 'Task failed. Please try again.'}
+      </p>
+      <div style="display:flex; gap:10px;">
+        <button type="button" class="btn btn-secondary" onclick="closeOperationFailureModal()">Cancel</button>
+        ${retryCallback ? `<button type="button" class="btn" id="btnModalRetryTask">🔄 Try Again</button>` : ''}
+      </div>
+    </div>
+  `;
+
+  modal.style.display = 'flex';
+  const retryBtn = document.getElementById('btnModalRetryTask');
+  if (retryBtn && retryCallback) {
+    retryBtn.onclick = () => {
+      closeOperationFailureModal();
+      retryCallback();
+    };
+  }
+}
+
+function closeOperationFailureModal() {
+  const modal = document.getElementById('operationFailureModal');
+  if (modal) modal.style.display = 'none';
+}
+
+window.executeWithTimeout = executeWithTimeout;
+window.showOperationFailureModal = showOperationFailureModal;
+window.closeOperationFailureModal = closeOperationFailureModal;
 // Deterministic profile picture calculator: stable index 1 to 5 from assets folder
 function getDeterministicProfilePic(identifier) {
   const str = String(identifier || '').trim().toLowerCase();
@@ -89,13 +155,15 @@ async function handleAuthSubmit(e) {
         }
 
         const payload = { username: u, password: p, skaterName: skaterName };
-        const response = await fetch(APPS_SCRIPT_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain' },
-          body: JSON.stringify({ action: appState.authMode, payload: payload })
-        });
 
-        const json = await response.json();
+        const json = await executeWithTimeout(async () => {
+          const response = await fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({ action: appState.authMode, payload: payload })
+          });
+          return await response.json();
+        }, 14000, 'Sign in');
 
         if (json.status === 'success') {
           const authenticatedUser = json.user || {
@@ -349,49 +417,15 @@ async function handleAuthSubmit(e) {
       }
 
       const skaterName = appState.currentUser.skaterName || appState.currentUser.username || 'Skater';
+      const username = appState.currentUser.username || '';
+      const userId = appState.currentUser.userId || username;
       const userRecords = typeof getUserFilteredSessions === 'function' ? getUserFilteredSessions() : appState.sessions;
 
       const trainingRecords = userRecords.filter(s => (s.sessionType || s.sessiontype) !== 'Rest' && (s.trickName || s.trickname) !== 'Rest Day');
       const restSessions = userRecords.filter(s => (s.sessionType || s.sessiontype) === 'Rest' || (s.trickName || s.trickname) === 'Rest Day');
 
-      // Group by calendar date: 1 calendar day = 1 training session
       const totalTrainingSessions = new Set(trainingRecords.map(s => s.date).filter(Boolean)).size;
-      const totalRestDays = new Set(restSessions.map(s => s.date).filter(Boolean)).size;
-      const singleTricks = trainingRecords.filter(s => (s.sessionType || s.sessiontype) === 'Single').length;
-      const comboTricks = trainingRecords.filter(s => (s.sessionType || s.sessiontype) === 'Combo').length;
-      const perfSessions = trainingRecords.filter(s => (s.sessionType || s.sessiontype) === 'Performance').length;
-      const totalFalls = trainingRecords.reduce((acc, curr) => acc + Number(curr.falls || 0), 0);
-
-      // Best performances
-      let bestTrickName = 'None';
-      let bestTrickCones = 0;
-      let bestComboName = 'None';
-      let bestComboCones = 0;
-      let highestConeSingleAttempt = 0;
-      let bestSuccessRate = 0;
-
-      trainingRecords.forEach(s => {
-        const cones = Number(s.completedCones || s.completedcones || 0);
-        const rate = parseFloat(s.successRate || s.successrate || 0);
-        const isCombo = (s.sessionType || s.sessiontype) === 'Combo';
-
-        if (cones > highestConeSingleAttempt) highestConeSingleAttempt = cones;
-        if (rate > bestSuccessRate) bestSuccessRate = rate;
-
-        if (!isCombo) {
-          if (cones > bestTrickCones) {
-            bestTrickCones = cones;
-            bestTrickName = s.trickName || s.trickname;
-          }
-        } else {
-          if (cones > bestComboCones) {
-            bestComboCones = cones;
-            bestComboName = s.trickName || s.trickname;
-          }
-        }
-      });
-
-      const streakData = typeof calculateSkaterStreaks === 'function' ? calculateSkaterStreaks() : { current: 0, longest: 0, trainingDays: 0, thisMonthDays: 0, mostRecentDate: 'None' };
+      const streakData = typeof calculateSkaterStreaks === 'function' ? calculateSkaterStreaks() : { current: 0, longest: 0, trainingDays: 0 };
 
       modal.innerHTML = `
         <div class="profile-editorial-wrap">
@@ -399,66 +433,214 @@ async function handleAuthSubmit(e) {
             <div style="display:flex; align-items:center; gap:14px;">
               <div class="profile-editorial-avatar">🛼</div>
               <div>
-                <h2 style="font-family:var(--font-display); font-size:1.4rem; font-weight:800; line-height:1.2;">${skaterName}</h2>
-                <div class="label-caps" style="color:var(--primary); margin-top:2px;">ATHLETE PROTOCOL • ID: ${appState.currentUser.username || skaterName}</div>
+                <h2 id="profDisplaySkaterName" style="font-family:var(--font-display); font-size:1.35rem; font-weight:800; line-height:1.2;">${skaterName}</h2>
+                <div class="label-caps" id="profDisplayUsername" style="color:var(--primary); margin-top:2px;">User: @${username} • ID: ${userId}</div>
               </div>
             </div>
             <button type="button" class="cal-nav-btn" onclick="closeEditorialProfilePanel()" style="width:36px; height:36px;" title="Close Profile">✕</button>
           </div>
 
-          <div class="profile-editorial-grid">
-            <!-- Hero Streak Card -->
-            <div class="mag-card mag-col-6 mag-hero-card">
-              <div class="mag-card-label">🔥 Current Training Streak</div>
-              <div class="mag-card-value">${streakData.current} <span style="font-size:1rem; font-weight:600;">Days</span></div>
-              <div class="mag-card-sub">Longest Record: <strong>${streakData.longest} Consecutive Days</strong></div>
+          <!-- Quick Stats Banner -->
+          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:18px;">
+            <div class="metric-card" style="padding:10px;">
+              <div class="metric-label">Practice Days</div>
+              <div class="metric-value" style="font-size:1.2rem;">${streakData.trainingDays}</div>
             </div>
+            <div class="metric-card" style="padding:10px;">
+              <div class="metric-label">Current Streak</div>
+              <div class="metric-value" style="font-size:1.2rem;">${streakData.current}d</div>
+            </div>
+            <div class="metric-card" style="padding:10px;">
+              <div class="metric-label">Longest Streak</div>
+              <div class="metric-value" style="font-size:1.2rem;">${streakData.longest}d</div>
+            </div>
+          </div>
 
-            <!-- Active Training Days -->
-            <div class="mag-card mag-col-6">
-              <div class="mag-card-label">🗓️ Training Volume</div>
-              <div class="mag-card-value">${streakData.trainingDays} <span style="font-size:1rem; font-weight:600;">Days</span></div>
-              <div class="mag-card-sub">This Month: <strong>${streakData.thisMonthDays} days</strong> • Rest Days: <strong>${totalRestDays} logged</strong></div>
-            </div>
+          <!-- Account Settings Section -->
+          <div class="glass-card" style="padding:16px; margin-bottom:14px; background:var(--bg-container);">
+            <div class="card-title" style="font-size:0.95rem; margin-bottom:10px;">⚙️ Skater Information</div>
 
-            <!-- Best Trick -->
-            <div class="mag-card mag-col-6">
-              <div class="mag-card-label">🎯 Best Trick Record</div>
-              <div style="font-family:var(--font-display); font-weight:700; font-size:1.1rem; color:var(--on-surface); margin-top:4px;">${bestTrickName}</div>
-              <div class="mag-card-sub" style="color:var(--primary); font-weight:700;">${bestTrickCones} cones completed</div>
-            </div>
+            <form id="profileInfoForm" onsubmit="handleProfileInfoUpdate(event)">
+              <div class="row-2">
+                <div class="form-group">
+                  <label>Skater Name</label>
+                  <input type="text" id="profInputSkaterName" value="${skaterName}" required>
+                </div>
+                <div class="form-group">
+                  <label>Username</label>
+                  <input type="text" id="profInputUsername" value="${username}" required>
+                </div>
+              </div>
+              <button type="submit" id="btnUpdateProfileInfo" class="btn btn-secondary btn-sm" style="width:auto;">
+                💾 Save Changes
+              </button>
+            </form>
+          </div>
 
-            <!-- Best Combo -->
-            <div class="mag-card mag-col-6">
-              <div class="mag-card-label">🔗 Best Combo Record</div>
-              <div style="font-family:var(--font-display); font-weight:700; font-size:1.1rem; color:var(--on-surface); margin-top:4px;">${bestComboName}</div>
-              <div class="mag-card-sub" style="color:var(--primary); font-weight:700;">${bestComboCones} cones completed</div>
-            </div>
+          <!-- Change Password Section -->
+          <div class="glass-card" style="padding:16px; margin-bottom:0; background:var(--bg-container);">
+            <div class="card-title" style="font-size:0.95rem; margin-bottom:10px;">🔒 Change Password</div>
 
-            <!-- Metrics Column -->
-            <div class="mag-card mag-col-4">
-              <div class="mag-card-label">Training Sessions</div>
-              <div class="mag-card-value" style="font-size:1.3rem;">${totalTrainingSessions}</div>
-              <div class="mag-card-sub">${singleTricks} single / ${comboTricks} combo / ${perfSessions} perf</div>
-            </div>
-
-            <div class="mag-card mag-col-4">
-              <div class="mag-card-label">Peak Success</div>
-              <div class="mag-card-value" style="font-size:1.3rem;">${bestSuccessRate}%</div>
-              <div class="mag-card-sub">Best attempt rate</div>
-            </div>
-
-            <div class="mag-card mag-col-4">
-              <div class="mag-card-label">Falls / Impacts</div>
-              <div class="mag-card-value" style="font-size:1.3rem; color:#f87171;">${totalFalls}</div>
-              <div class="mag-card-sub">Recorded impacts</div>
-            </div>
+            <form id="profilePasswordForm" onsubmit="handleProfilePasswordChange(event)">
+              <div class="form-group">
+                <label>Current Password</label>
+                <input type="password" id="profCurrentPassword" placeholder="Enter current password" required autocomplete="current-password">
+              </div>
+              <div class="row-2">
+                <div class="form-group">
+                  <label>New Password</label>
+                  <input type="password" id="profNewPassword" placeholder="At least 6 characters" minlength="6" required autocomplete="new-password">
+                </div>
+                <div class="form-group">
+                  <label>Confirm New Password</label>
+                  <input type="password" id="profConfirmPassword" placeholder="Confirm new password" minlength="6" required autocomplete="new-password">
+                </div>
+              </div>
+              <button type="submit" id="btnChangePassword" class="btn btn-secondary btn-sm" style="width:auto;">
+                🔑 Update Password
+              </button>
+            </form>
           </div>
         </div>
       `;
 
       modal.style.display = 'flex';
     }
+
+    async function handleProfileInfoUpdate(e) {
+      if (e) e.preventDefault();
+      const btn = document.getElementById('btnUpdateProfileInfo');
+      const newSkaterName = document.getElementById('profInputSkaterName').value.trim();
+      const newUsername = document.getElementById('profInputUsername').value.trim();
+
+      if (!newSkaterName || !newUsername) {
+        showToast('Please provide both Skater Name and Username.', 'warning');
+        return;
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '⏳ Saving...';
+      }
+
+      const operation = async () => {
+        const payload = {
+          currentUserId: appState.currentUser.userId || '',
+          currentUsername: appState.currentUser.username || '',
+          newUsername: newUsername,
+          newSkaterName: newSkaterName
+        };
+
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({ action: 'updateProfile', payload })
+        });
+        return await res.json();
+      };
+
+      try {
+        const json = await executeWithTimeout(operation, 12000, 'Profile update');
+
+        if (json.status === 'success') {
+          appState.currentUser.skaterName = newSkaterName;
+          appState.currentUser.username = newUsername;
+
+          safeSetTextContent('profDisplaySkaterName', newSkaterName);
+          safeSetTextContent('profDisplayUsername', `User: @${newUsername} • ID: ${appState.currentUser.userId || newUsername}`);
+          safeSetTextContent('headerSkaterName', newSkaterName);
+
+          const logSkater = document.getElementById('logSkater');
+          if (logSkater) logSkater.value = newSkaterName;
+
+          showToast('Profile updated successfully!', 'success');
+        } else {
+          showToast(json.message || 'Could not update profile.', 'error');
+        }
+      } catch (err) {
+        console.error('Profile update failed:', err);
+        showOperationFailureModal(
+          err.isTimeout ? 'The update took longer than usual and timed out.' : 'Failed to connect to Google Sheets to save your profile.',
+          () => handleProfileInfoUpdate(null)
+        );
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '💾 Save Changes';
+        }
+      }
+    }
+
+    async function handleProfilePasswordChange(e) {
+      if (e) e.preventDefault();
+      const btn = document.getElementById('btnChangePassword');
+      const curPass = document.getElementById('profCurrentPassword').value.trim();
+      const newPass = document.getElementById('profNewPassword').value.trim();
+      const confPass = document.getElementById('profConfirmPassword').value.trim();
+
+      if (!curPass || !newPass || !confPass) {
+        showToast('Please fill in all password fields.', 'warning');
+        return;
+      }
+
+      if (newPass !== confPass) {
+        showToast('New passwords do not match.', 'warning');
+        return;
+      }
+
+      if (newPass.length < 6) {
+        showToast('New password must be at least 6 characters.', 'warning');
+        return;
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '⏳ Updating...';
+      }
+
+      const operation = async () => {
+        const payload = {
+          userId: appState.currentUser.userId || '',
+          username: appState.currentUser.username || '',
+          currentPassword: curPass,
+          newPassword: newPass
+        };
+
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({ action: 'changePassword', payload })
+        });
+        return await res.json();
+      };
+
+      try {
+        const json = await executeWithTimeout(operation, 12000, 'Password update');
+
+        if (json.status === 'success') {
+          showToast('Password changed successfully!', 'success');
+          document.getElementById('profCurrentPassword').value = '';
+          document.getElementById('profNewPassword').value = '';
+          document.getElementById('profConfirmPassword').value = '';
+        } else {
+          showToast(json.message || 'Could not change password.', 'error');
+        }
+      } catch (err) {
+        console.error('Password change failed:', err);
+        showOperationFailureModal(
+          err.isTimeout ? 'Password update timed out. Please try again.' : 'Network error changing password.',
+          () => handleProfilePasswordChange(null)
+        );
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '🔑 Update Password';
+        }
+      }
+    }
+
+    window.handleProfileInfoUpdate = handleProfileInfoUpdate;
+    window.handleProfilePasswordChange = handleProfilePasswordChange;
 
     function closeEditorialProfilePanel() {
       const modal = document.getElementById('editorialProfileModal');
@@ -799,15 +981,15 @@ async function handleAuthSubmit(e) {
       appState.authMode = mode;
       const isReg = mode === 'register';
 
-      safeSetTextContent('authHeadingText', isReg ? 'Create Account' : 'Sign In');
-      safeSetTextContent('authSubtitleText', isReg ? 'Register a new skater protocol profile' : 'Access your inline freestyle protocol & records');
+      safeSetTextContent('authHeadingText', isReg ? 'Create Skater Account' : 'Sign In');
+      safeSetTextContent('authSubtitleText', isReg ? 'Set up your skater profile' : 'Access your skater account and training logs');
       safeSetTextContent('authSwitchPrompt', isReg ? 'Already have an account?' : "Don't have an account?");
       safeSetTextContent('authSwitchBtn', isReg ? 'Log In' : 'Sign Up');
 
       const skaterField = document.getElementById('skaterNameField');
       if (skaterField) skaterField.style.display = isReg ? 'block' : 'none';
 
-      safeSetInnerHTML('authSubmitBtn', `<span>${isReg ? 'Create Protocol' : 'Log In'}</span>`);
+      safeSetInnerHTML('authSubmitBtn', `<span>${isReg ? 'Create Account' : 'Log In'}</span>`);
     }
 
 
@@ -1000,3 +1182,215 @@ async function switchTab(tabId, el) {
       );
       return [...PREDEFINED_TRICKS, ...userCustom];
     }
+
+// QUICK TRAIN POPUP SYSTEM
+let quickTrainType = 'single';
+
+function openQuickTrainModal() {
+  if (!appState.currentUser) {
+    showToast('Please sign in to log a practice.', 'warning');
+    return;
+  }
+  const modal = document.getElementById('quickTrainModal');
+  if (!modal) return;
+
+  setQuickTrainType('single');
+  populateQuickTrainSelects();
+  modal.style.display = 'flex';
+}
+
+function closeQuickTrainModal() {
+  const modal = document.getElementById('quickTrainModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function setQuickTrainType(type) {
+  quickTrainType = type;
+  const isSingle = type === 'single';
+
+  const btnSingle = document.getElementById('btnQtTypeSingle');
+  const btnCombo = document.getElementById('btnQtTypeCombo');
+  const singleGroup = document.getElementById('qtSingleSelectGroup');
+  const comboGroup = document.getElementById('qtComboInputGroup');
+
+  if (btnSingle && btnCombo) {
+    btnSingle.style.borderColor = isSingle ? 'var(--primary)' : 'var(--border-razor)';
+    btnSingle.style.color = isSingle ? 'var(--primary)' : 'var(--on-surface)';
+    btnCombo.style.borderColor = !isSingle ? 'var(--primary)' : 'var(--border-razor)';
+    btnCombo.style.color = !isSingle ? 'var(--primary)' : 'var(--on-surface)';
+  }
+
+  if (singleGroup) singleGroup.style.display = isSingle ? 'block' : 'none';
+  if (comboGroup) comboGroup.style.display = isSingle ? 'none' : 'block';
+
+  const conesGroup = document.getElementById('qtTargetConesGroup');
+  if (conesGroup) conesGroup.style.display = isSingle ? 'block' : 'none';
+}
+
+function populateQuickTrainSelects() {
+  const allTricks = getAllTricks();
+  const trickSelect = document.getElementById('qtTrickSelect');
+  const cb1 = document.getElementById('qtComboTrick1');
+  const cb2 = document.getElementById('qtComboTrick2');
+
+  const optionsHtml = '<option value="" disabled selected>-- Choose trick --</option>' +
+    allTricks.map(t => `<option value="${t.name || t.trickname}">${t.name || t.trickname} (${t.category})</option>`).join('');
+
+  if (trickSelect) trickSelect.innerHTML = optionsHtml;
+  if (cb1) cb1.innerHTML = optionsHtml;
+  if (cb2) cb2.innerHTML = optionsHtml;
+}
+
+function filterQuickTrainTricks(query) {
+  const allTricks = getAllTricks();
+  const trickSelect = document.getElementById('qtTrickSelect');
+  if (!trickSelect) return;
+
+  const filtered = allTricks.filter(t => matchTrickKeywords(t.name || t.trickname, query));
+  trickSelect.innerHTML = '<option value="" disabled selected>-- Choose trick --</option>' +
+    filtered.map(t => `<option value="${t.name || t.trickname}">${t.name || t.trickname} (${t.category})</option>`).join('');
+}
+
+function onQuickTrainTrickSelect(name) {
+  // auto-adjust cones label if spinning
+  const allTricks = getAllTricks();
+  const t = allTricks.find(x => (x.name || x.trickname) === name);
+  const conesInput = document.getElementById('qtTargetCones');
+  if (conesInput && t) {
+    conesInput.value = t.category === 'SPINNING' ? '10' : '20';
+  }
+}
+
+async function handleQuickTrainSubmit(e) {
+  if (e) e.preventDefault();
+  const btn = document.getElementById('btnQuickTrainSubmit');
+  if (appState.isQuickTraining) return;
+
+  const isCombo = quickTrainType === 'combo';
+  let trickName = '';
+  let category = 'OTHERS';
+  let family = 'Custom';
+
+  const allTricks = getAllTricks();
+
+  if (!isCombo) {
+    const sel = document.getElementById('qtTrickSelect');
+    trickName = sel ? sel.value : '';
+    if (!trickName) {
+      showToast('Please choose a trick.', 'warning');
+      return;
+    }
+    const found = allTricks.find(t => (t.name || t.trickname) === trickName);
+    if (found) {
+      category = found.category || 'OTHERS';
+      family = found.family || 'Custom';
+    }
+  } else {
+    const cb1 = document.getElementById('qtComboTrick1').value;
+    const cb2 = document.getElementById('qtComboTrick2').value;
+    const customCb = document.getElementById('qtComboCustomName').value.trim();
+
+    if (customCb) {
+      trickName = customCb;
+    } else if (cb1 && cb2) {
+      trickName = `${cb1} → ${cb2}`;
+    } else {
+      showToast('Please pick 2 combo tricks or type a combo name.', 'warning');
+      return;
+    }
+  }
+
+  const targetAttempts = parseInt(document.getElementById('qtTargetAttempts').value, 10) || 10;
+  const completedAttempts = parseInt(document.getElementById('qtCompletedAttempts').value, 10) || 0;
+  const targetCones = isCombo ? 0 : (parseInt(document.getElementById('qtTargetCones').value, 10) || 20);
+  const completedCones = isCombo ? 0 : (parseInt(document.getElementById('qtCompletedCones').value, 10) || 0);
+  const falls = parseInt(document.getElementById('qtFalls').value, 10) || 0;
+
+  const todayIso = new Date().toISOString().split('T')[0];
+  const activeSkater = appState.currentUser.skaterName || appState.currentUser.username;
+  const activeUserId = String(appState.currentUser.userId || activeSkater).toLowerCase();
+  const sessionId = 'SESS-' + Date.now();
+
+  const calcRate = isCombo
+    ? (targetAttempts > 0 ? parseFloat(((completedAttempts / targetAttempts) * 100).toFixed(1)) : 0)
+    : (targetCones > 0 ? parseFloat(((completedCones / targetCones) * 100).toFixed(1)) : 0);
+
+  const newRecord = {
+    sessionId,
+    date: todayIso,
+    sessionType: isCombo ? 'Combo' : 'Single',
+    skaterName: activeSkater,
+    userId: activeUserId,
+    trickName: trickName,
+    category: category,
+    family: family,
+    targetCones: targetCones,
+    completedCones: completedCones,
+    missedCones: Math.max(0, targetCones - completedCones),
+    targetAttempts: targetAttempts,
+    completedAttempts: completedAttempts,
+    falls: falls,
+    successRate: calcRate,
+    connectedCompletion: isCombo ? `${calcRate}%` : 'N/A',
+    notes: 'Quick Train Log'
+  };
+
+  appState.isQuickTraining = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span>⏳ Saving...</span>';
+  }
+
+  const saveOperation = async () => {
+    if (APPS_SCRIPT_URL && APPS_SCRIPT_URL !== "YOUR_APPS_SCRIPT_WEB_APP_URL") {
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({
+          action: 'logSession',
+          payload: {
+            sessionId: sessionId,
+            date: todayIso,
+            skaterName: activeSkater,
+            userId: activeUserId,
+            username: appState.currentUser.username,
+            sessionNotes: 'Quick Train Log',
+            items: [newRecord]
+          }
+        })
+      });
+      return await res.json();
+    }
+    return { status: 'success' };
+  };
+
+  try {
+    await executeWithTimeout(saveOperation, 12000, 'Saving Quick Practice');
+    appState.sessions.unshift(newRecord);
+    closeQuickTrainModal();
+    showToast(`Quick Practice saved: ${trickName}!`, 'success');
+
+    if (typeof renderAnalytics === 'function') renderAnalytics();
+    if (typeof renderHistory === 'function') renderHistory();
+  } catch (err) {
+    console.error('Quick train failed:', err);
+    showOperationFailureModal(
+      err.isTimeout ? 'Saving practice timed out. Please check connection and try again.' : 'Could not save practice to cloud.',
+      () => handleQuickTrainSubmit(null)
+    );
+  } finally {
+    appState.isQuickTraining = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>Save Practice</span>';
+    }
+  }
+}
+
+window.openQuickTrainModal = openQuickTrainModal;
+window.closeQuickTrainModal = closeQuickTrainModal;
+window.setQuickTrainType = setQuickTrainType;
+window.populateQuickTrainSelects = populateQuickTrainSelects;
+window.filterQuickTrainTricks = filterQuickTrainTricks;
+window.onQuickTrainTrickSelect = onQuickTrainTrickSelect;
+window.handleQuickTrainSubmit = handleQuickTrainSubmit;

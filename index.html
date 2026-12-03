@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, shrink-to-fit=no">
-  <title>RollSync — Inline Freestyle Protocol</title>
+  <title>RollSync — Inline Freestyle Training</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -79,11 +79,11 @@
       <div class="auth-brand-wrap">
         <img src="assets/rollsync-logo.png" class="brand-logo-img auth-logo-img" alt="RollSync Logo" onerror="this.style.display='none'; document.getElementById('authTextFallback').style.display='block';">
         <div id="authTextFallback" class="auth-logo" style="display:none;">ROLLSYNC</div>
-        <div class="auth-motto">LOG ONCE. UNDERSTAND ANYWHERE.</div>
+        <div class="auth-motto">TRACK ONCE. IMPROVE EVERY DAY.</div>
       </div>
 
       <h2 id="authHeadingText" class="auth-card-heading">Sign In</h2>
-      <div id="authSubtitleText" class="auth-subtitle">Access your inline freestyle protocol &amp; records</div>
+      <div id="authSubtitleText" class="auth-subtitle">Access your skater account and training logs</div>
 
       <form id="loginForm" onsubmit="return handleAuthSubmit(event)">
         <div class="form-group" id="skaterNameField" style="display:none;">
@@ -120,14 +120,14 @@
     <div class="brand" onclick="switchTab('dashboard')" style="cursor:pointer;">
       <img src="assets/rollsync-logo.png" alt="RollSync" class="brand-logo-img header-logo-img">
       <div class="brand-info">
-        <span class="brand-tagline">LOG ONCE. UNDERSTAND ANYWHERE.</span>
+        <span class="brand-tagline">TRACK ONCE. IMPROVE EVERY DAY.</span>
       </div>
     </div>
 
     <!-- DESKTOP CENTER NAVIGATION -->
     <nav class="desktop-nav">
       <a class="desktop-nav-item active" id="deskNav-dashboard" onclick="switchTab('dashboard')">
-        <span>📊</span> Dashboard
+        <span>📊</span> Overview
       </a>
       <a class="desktop-nav-item" id="deskNav-log" onclick="switchTab('log')">
         <span>⏱️</span> Train
@@ -136,7 +136,7 @@
         <span>📜</span> History
       </a>
       <a class="desktop-nav-item" id="deskNav-tricks" onclick="switchTab('tricks')">
-        <span>🛹</span> Custom Tricks
+        <span>🛹</span> My Tricks
       </a>
     </nav>
 
@@ -146,7 +146,7 @@
         <span class="live-dot"></span>
         <span id="headerSkaterName">Skater: -</span>
       </div>
-      <button type="button" class="btn-quick-train" onclick="switchTab('log')">⚡ Quick Train</button>
+      <button type="button" class="btn-quick-train" onclick="openQuickTrainModal()">⚡ Quick Train</button>
 
       <div style="position:relative;" id="headerUserMenuWrap">
         <button type="button" class="btn-hamburger" id="btnHeaderHamburger" onclick="toggleHeaderDropdown(event)" title="Account Options" aria-label="Account Options">
@@ -173,6 +173,83 @@
   <!-- MAIN CONTENT: individual HTML modules are loaded here -->
   <main class="main-viewport" id="pageContainer"></main>
 
+  <!-- QUICK TRAIN MODAL -->
+  <div id="quickTrainModal" class="modal-overlay">
+    <div class="glass-card quick-train-modal-card">
+      <div class="card-title">
+        <span>⚡ Quick Train Log</span>
+        <button type="button" onclick="closeQuickTrainModal()" style="border:none; background:none; font-size:1.2rem; cursor:pointer; color:var(--on-surface-muted);">✕</button>
+      </div>
+      <p style="font-size:0.8125rem; color:var(--on-surface-muted); margin-bottom:14px;">
+        Quickly log a single trick or combo drill in seconds.
+      </p>
+
+      <form id="quickTrainForm" onsubmit="handleQuickTrainSubmit(event)">
+        <div class="form-group">
+          <label>Training Type</label>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnQtTypeSingle" onclick="setQuickTrainType('single')" style="flex:1;">Single Trick</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnQtTypeCombo" onclick="setQuickTrainType('combo')" style="flex:1;">Trick Combo</button>
+          </div>
+        </div>
+
+        <div class="form-group" id="qtSingleSelectGroup">
+          <label>Select Trick</label>
+          <div class="search-bar-wrap">
+            <span class="search-icon">🔍</span>
+            <input type="text" class="search-input" id="qtSearchTrick" placeholder="Search trick..." oninput="filterQuickTrainTricks(this.value)">
+          </div>
+          <select id="qtTrickSelect" required onchange="onQuickTrainTrickSelect(this.value)">
+            <option value="" disabled selected>-- Choose a trick --</option>
+          </select>
+        </div>
+
+        <div class="form-group" id="qtComboInputGroup" style="display:none;">
+          <label>Combo Tricks (Pick 2 or more)</label>
+          <div style="display:flex; gap:8px; margin-bottom:6px;">
+            <select id="qtComboTrick1" class="qt-combo-picker" style="font-size:0.8rem;"></select>
+            <select id="qtComboTrick2" class="qt-combo-picker" style="font-size:0.8rem;"></select>
+          </div>
+          <input type="text" id="qtComboCustomName" placeholder="Or type combo name (e.g. Footgun → Christie)">
+        </div>
+
+        <div class="row-2">
+          <div class="form-group" id="qtTargetConesGroup">
+            <label>Cones / Target</label>
+            <input type="number" id="qtTargetCones" min="1" placeholder="e.g. 20" value="20">
+          </div>
+          <div class="form-group" id="qtCompletedConesGroup">
+            <label>Completed Cones/Spins</label>
+            <input type="number" id="qtCompletedCones" min="0" placeholder="e.g. 18" value="20">
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div class="form-group">
+            <label>Target Attempts</label>
+            <input type="number" id="qtTargetAttempts" min="1" value="10">
+          </div>
+          <div class="form-group">
+            <label>Completed Attempts</label>
+            <input type="number" id="qtCompletedAttempts" min="0" value="8">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Falls / Hits (Optional)</label>
+          <input type="number" id="qtFalls" min="0" value="0">
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:14px;">
+          <button type="button" class="btn btn-secondary" onclick="closeQuickTrainModal()">Cancel</button>
+          <button type="submit" class="btn" id="btnQuickTrainSubmit">
+            <span>Save Practice</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- MULTI-COLUMN SITEMAP FOOTER -->
   <footer class="app-footer">
     <div class="footer-container">
@@ -181,39 +258,39 @@
           <img src="assets/rollsync-logo.png" alt="RollSync" class="brand-logo-img footer-logo-img">
         </div>
         <p class="footer-tagline">
-          LOG ONCE. UNDERSTAND ANYWHERE.<br>
-          Precision telemetry, matrix difficulty estimation, and session tracking engineered for competitive inline freestyle slalom athletes.
+          TRACK ONCE. IMPROVE EVERY DAY.<br>
+          Simple practice logs, trick difficulty guidance, and training tracking made for inline freestyle skaters.
         </p>
         <div class="footer-protocol-tag">
           <span class="live-dot"></span>
-          <span>Matrix Protocol 2026 Certified</span>
+          <span>Freestyle Slalom 2026 Guide Ready</span>
         </div>
       </div>
 
       <div class="footer-links-grid">
         <div>
-          <div class="footer-col-title">Product</div>
+          <div class="footer-col-title">App</div>
           <ul class="footer-nav-list">
-            <li><a href="javascript:void(0)" onclick="switchTab('dashboard')">Analytics Dash</a></li>
+            <li><a href="javascript:void(0)" onclick="switchTab('dashboard')">Overview</a></li>
             <li><a href="javascript:void(0)" onclick="switchTab('log')">Training Log</a></li>
-            <li><a href="javascript:void(0)" onclick="switchTab('history')">Session History</a></li>
-            <li><a href="javascript:void(0)" onclick="switchTab('tricks')">Custom Tricks</a></li>
+            <li><a href="javascript:void(0)" onclick="switchTab('history')">Practice History</a></li>
+            <li><a href="javascript:void(0)" onclick="switchTab('tricks')">My Tricks</a></li>
           </ul>
         </div>
         <div>
-          <div class="footer-col-title">Resources</div>
+          <div class="footer-col-title">Rules &amp; Guides</div>
           <ul class="footer-nav-list">
-            <li><a href="javascript:void(0)" onclick="openMatrixImageModal()">Matrix 2026 Rules</a></li>
-            <li><a href="javascript:void(0)" onclick="openWorldSkateRulesModal()">World Skate Standard</a></li>
+            <li><a href="javascript:void(0)" onclick="openMatrixImageModal()">Trick Chart</a></li>
+            <li><a href="javascript:void(0)" onclick="openWorldSkateRulesModal()">Competition Rules</a></li>
             <li><a href="javascript:void(0)" onclick="openWorldSkateRulesModal('grading')">Scoring Guide</a></li>
           </ul>
         </div>
         <div>
-          <div class="footer-col-title">Legal</div>
+          <div class="footer-col-title">Info</div>
           <ul class="footer-nav-list">
-            <li><a href="javascript:void(0)">Privacy Protocol</a></li>
-            <li><a href="javascript:void(0)">Terms of Service</a></li>
-            <li><a href="javascript:void(0)">System Security</a></li>
+            <li><a href="javascript:void(0)">Privacy Policy</a></li>
+            <li><a href="javascript:void(0)">Terms of Use</a></li>
+            <li><a href="javascript:void(0)">Account Help</a></li>
           </ul>
         </div>
       </div>
@@ -221,10 +298,10 @@
 
     <div class="footer-bottom-bar">
       <div class="footer-copy-text">
-        © 2026 RollSync. All rights reserved. Built for competitive freestyle slalom.
+        © 2026 RollSync. All rights reserved. Built for freestyle slalom skaters.
       </div>
       <div class="footer-status-pill">
-        <span class="label-caps" style="color:var(--primary);">System Online • LOG ONCE. UNDERSTAND ANYWHERE.</span>
+        <span class="label-caps" style="color:var(--primary);">App Ready • TRACK ONCE. IMPROVE EVERY DAY.</span>
       </div>
     </div>
   </footer>
@@ -233,7 +310,7 @@
   <nav class="bottom-nav">
     <a class="nav-item active" onclick="switchTab('dashboard', this)">
       <span class="nav-icon">📊</span>
-      <span>Dash</span>
+      <span>Overview</span>
     </a>
     <a class="nav-item" onclick="switchTab('log', this)">
       <span class="nav-icon">⏱️</span>
@@ -245,7 +322,7 @@
     </a>
     <a class="nav-item" onclick="switchTab('tricks', this)">
       <span class="nav-icon">🛹</span>
-      <span>Custom Tricks</span>
+      <span>My Tricks</span>
     </a>
   </nav>
 

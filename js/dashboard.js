@@ -33,16 +33,19 @@ let calSelectedDate = null;
           userId: activeSkater
         };
 
-        const response = await fetch(APPS_SCRIPT_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain' },
-          body: JSON.stringify({
-            action: 'syncUserData',
-            payload: payload
-          })
-        });
+        const syncFetch = async () => {
+          const response = await fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({
+              action: 'syncUserData',
+              payload: payload
+            })
+          });
+          return await response.json();
+        };
 
-        const json = await response.json();
+        const json = await executeWithTimeout(syncFetch, 14000, 'Data sync');
 
         if (json.status === 'success' && json.data) {
           appState.sessions = Array.isArray(json.data.sessions) ? normalizeSessionRecords(json.data.sessions) : [];

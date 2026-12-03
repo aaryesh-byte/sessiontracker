@@ -1083,25 +1083,29 @@ async function handleMultiSessionSubmit(e) {
           let syncSuccess = false;
           let keepRetrying = true;
 
+          const executeCloudLog = async () => {
+            const res = await fetch(APPS_SCRIPT_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain' },
+              body: JSON.stringify({
+                action: 'logSession',
+                payload: {
+                  sessionId: sessionId,
+                  date: date,
+                  skaterName: activeSkater,
+                  userId: activeUserId,
+                  username: appState.currentUser.username,
+                  sessionNotes: globalNotes,
+                  items: formattedPayloadItems
+                }
+              })
+            });
+            return await res.json();
+          };
+
           while (!syncSuccess && keepRetrying) {
             try {
-              const res = await fetch(APPS_SCRIPT_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'text/plain' },
-                body: JSON.stringify({
-                  action: 'logSession',
-                  payload: {
-                    sessionId: sessionId,
-                    date: date,
-                    skaterName: activeSkater,
-                    userId: activeUserId,
-                    username: appState.currentUser.username,
-                    sessionNotes: globalNotes,
-                    items: formattedPayloadItems
-                  }
-                })
-              });
-              const resJson = await res.json();
+              const resJson = await executeWithTimeout(executeCloudLog, 15000, 'Saving practice session');
               if (resJson.status === 'success') {
                 syncSuccess = true;
               } else {
@@ -1109,9 +1113,9 @@ async function handleMultiSessionSubmit(e) {
               }
             } catch(err) {
               console.error('API Error saving session:', err);
-              keepRetrying = await promptCloudSyncRetry(err.message || 'Cloud connection failed.');
+              keepRetrying = await promptCloudSyncRetry(err.isTimeout ? 'Saving took too long and timed out.' : (err.message || 'Cloud connection failed.'));
               if (!keepRetrying) {
-                showToast('Warning: Session saved locally but cloud sync failed.', 'warning');
+                showToast('Notice: Saved locally on this device.', 'warning');
               }
             }
           }
