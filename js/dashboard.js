@@ -333,7 +333,7 @@ let calSelectedDate = null;
       const streaks = calculateSkaterStreaks();
       safeSetTextContent('tileHeroStreak', `${streaks.current} ${streaks.current === 1 ? 'Day' : 'Days'} Active`);
       safeSetTextContent('tileHeroVolume', `${uniqueDays} Logged ${uniqueDays === 1 ? 'Day' : 'Days'}`);
-      safeSetTextContent('tileHeroTricks', `${uniqueTricks} In Repertoire`);
+      safeSetTextContent('tileHeroTricks', `${uniqueTricks} in My Tricks`);
     }
 
     window.updateSkaterHeroBanner = updateSkaterHeroBanner;

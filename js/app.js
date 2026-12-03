@@ -862,7 +862,7 @@ async function handleAuthSubmit(e) {
         { id: 'm5', icon: '🔥', title: '7-Day Streak', desc: 'Maintain a 1-week continuous streak', achieved: streaks.longest >= 7 },
         { id: 'm6', icon: '🔥', title: '30-Day Master Streak', desc: 'Log training for 30 consecutive days', achieved: streaks.longest >= 30 },
         { id: 'm7', icon: '🛼', title: '10 Tricks Practiced', desc: 'Practice 10 unique trick drills', achieved: uniqueTricks >= 10 },
-        { id: 'm8', icon: '🛼', title: '25 Tricks Practiced', desc: 'Expand repertoire to 25 unique items', achieved: uniqueTricks >= 25 },
+        { id: 'm8', icon: '🛼', title: '25 Tricks Practiced', desc: 'Add 25 unique items to My Tricks', achieved: uniqueTricks >= 25 },
         { id: 'm9', icon: '⚡', title: '100 Cones Conquered', desc: 'Accumulate 100 successfully completed cones', achieved: totalCompletedCones >= 100 },
         { id: 'm10', icon: '⚡', title: '500 Cones Conquered', desc: 'Accumulate 500 successfully completed cones', achieved: totalCompletedCones >= 500 },
         { id: 'm11', icon: '🎯', title: '10 Training Days', desc: 'Log practice across 10 unique days', achieved: uniqueDays >= 10 },

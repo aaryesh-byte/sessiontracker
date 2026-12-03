@@ -641,7 +641,7 @@ header {
 /* COMPACT STATUS TILES STRIP */
 .skater-hero-status-strip {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 12px;
   padding-top: 18px;
   border-top: 1px solid var(--border-razor);
