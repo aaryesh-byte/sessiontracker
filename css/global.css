@@ -382,28 +382,7 @@ header {
   100% { opacity: 0.4; }
 }
 
-.btn-quick-train {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  background: var(--primary);
-  color: var(--primary-dark);
-  border: none;
-  border-radius: var(--radius-pill);
-  font-family: var(--font-display);
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-  box-shadow: 0 0 12px var(--primary-glow);
-  transition: all 0.2s ease;
-}
 
-.btn-quick-train:hover {
-  background: var(--primary-dim);
-  transform: translateY(-1px);
-}
 
 /* HAMBURGER & DROPDOWN MENU */
 .btn-hamburger {
@@ -606,8 +585,9 @@ label {
 input, select, textarea {
   width: 100%;
   max-width: 100%;
-  padding: 12px 14px;
-  min-height: 48px;
+  padding: 10px 14px;
+  height: 46px;
+  min-height: 46px;
   border: 1px solid var(--border-razor);
   border-radius: var(--radius-md);
   font-family: var(--font-body);
@@ -617,6 +597,13 @@ input, select, textarea {
   outline: none;
   transition: all 0.2s ease;
   box-sizing: border-box;
+  color-scheme: dark;
+}
+
+[data-theme="light"] input,
+[data-theme="light"] select,
+[data-theme="light"] textarea {
+  color-scheme: light;
 }
 
 input:focus, select:focus, textarea:focus {
@@ -653,7 +640,9 @@ input:focus, select:focus, textarea:focus {
   justify-content: center;
   gap: 8px;
   width: 100%;
-  padding: 12px 20px;
+  padding: 0 20px;
+  height: 46px;
+  min-height: 46px;
   background: var(--primary);
   color: var(--primary-dark);
   border: none;
@@ -665,7 +654,7 @@ input:focus, select:focus, textarea:focus {
   cursor: pointer;
   box-shadow: 0 4px 18px var(--primary-glow);
   transition: all 0.2s ease;
-  min-height: 44px;
+  box-sizing: border-box;
 }
 
 .btn:hover {
@@ -699,7 +688,9 @@ input:focus, select:focus, textarea:focus {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 16px;
+  padding: 0 16px;
+  height: 38px;
+  min-height: 38px;
   background: linear-gradient(135deg, rgba(0, 255, 194, 0.08), rgba(0, 255, 194, 0.02));
   border: 1px solid rgba(0, 255, 194, 0.35);
   border-radius: var(--radius-pill);
@@ -713,7 +704,7 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 2px 10px rgba(0, 255, 194, 0.08);
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   width: auto;
-  min-height: 38px;
+  box-sizing: border-box;
 }
 
 .btn-sync-action:hover {
@@ -744,8 +735,9 @@ input:focus, select:focus, textarea:focus {
 }
 
 .btn-sm {
-  min-height: 34px;
-  padding: 6px 14px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 14px;
   font-size: 0.75rem;
   border-radius: var(--radius-pill);
   width: auto;
@@ -1258,7 +1250,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 .rest-day-header {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .rest-day-title {
@@ -1277,7 +1269,7 @@ input:focus, select:focus, textarea:focus {
 
 .rest-day-form {
   display: grid;
-  grid-template-columns: 1fr 1.5fr auto;
+  grid-template-columns: minmax(160px, 1.2fr) minmax(200px, 2.2fr) auto;
   gap: 12px;
   align-items: flex-end;
   width: 100%;
@@ -1285,11 +1277,13 @@ input:focus, select:focus, textarea:focus {
 
 .rest-day-form .form-group {
   margin-bottom: 0;
+  width: 100%;
 }
 
 .btn-rest-submit {
-  min-height: 44px;
-  padding: 0 20px;
+  height: 46px;
+  min-height: 46px;
+  padding: 0 22px;
   border-color: rgba(245, 158, 11, 0.45);
   color: #fbbf24;
   white-space: nowrap;
@@ -1303,17 +1297,17 @@ input:focus, select:focus, textarea:focus {
   border-color: #fbbf24;
 }
 
-@media (max-width: 680px) {
+@media (max-width: 768px) {
   .rest-day-form {
     display: flex !important;
     flex-direction: column !important;
-    gap: 10px !important;
+    gap: 12px !important;
     align-items: stretch !important;
   }
 
   .btn-rest-submit {
     width: 100% !important;
-    min-height: 40px !important;
+    height: 46px !important;
   }
 }
 
@@ -1512,12 +1506,27 @@ input:focus, select:focus, textarea:focus {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 14px;
   background: linear-gradient(135deg, var(--bg-surface) 60%, rgba(0, 255, 194, 0.06));
   border: 1px solid rgba(0, 255, 194, 0.3);
   border-radius: var(--radius-lg);
-  padding: 16px 20px;
-  margin-bottom: 16px;
+  padding: 18px 20px;
+  margin-bottom: 18px;
+}
+
+.weekly-summary-trigger-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.weekly-summary-trigger-actions input[type="date"] {
+  width: 160px;
+  height: 38px;
+  min-height: 38px;
+  padding: 6px 10px;
+  font-size: 0.8125rem;
 }
 
 /* CUSTOM TRICKS CARD ACCENT */
@@ -1674,22 +1683,7 @@ input:focus, select:focus, textarea:focus {
   border-radius: var(--radius-sm);
 }
 
-/* QUICK TRAIN POPUP STYLING */
-.quick-train-modal-card {
-  max-width: 440px;
-  width: 100%;
-  margin: auto;
-  padding: 22px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-razor);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--card-shadow), 0 0 30px var(--primary-glow);
-}
 
-.qt-combo-picker {
-  flex: 1;
-  min-height: 40px;
-}
 
 /* SKELETON LOADING SYSTEM */
 .skeleton {
@@ -2101,9 +2095,6 @@ input:focus, select:focus, textarea:focus {
 
 @media (max-width: 1024px) {
   .brand-tagline {
-    display: none !important;
-  }
-  .btn-quick-train {
     display: none !important;
   }
   .desktop-nav-item {
