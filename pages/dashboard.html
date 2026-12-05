@@ -62,14 +62,14 @@
   <!-- PILL SUB-NAVIGATION BAR -->
   <div class="dash-subnav-wrap">
     <button type="button" class="dash-subnav-pill active" id="btnDashSubOverview" onclick="switchDashboardSubTab('overview')">
-      <span>📊</span> Overview
+      <span>🗓️</span> Overview
     </button>
-    <button type="button" class="dash-subnav-pill" id="btnDashSubPB" onclick="switchDashboardSubTab('pb')">
-      <span>🏆</span> Personal Bests
+    <button type="button" class="dash-subnav-pill" id="btnDashSubStats" onclick="switchDashboardSubTab('stats')">
+      <span>📊</span> Stats
     </button>
   </div>
 
-  <!-- SUBTAB 1: OVERVIEW (METRICS, CALENDAR & ANALYTICS) -->
+  <!-- SUBTAB 1: OVERVIEW (CALENDAR + PERSONAL BESTS ONLY) -->
   <div id="dashSubTab-overview" class="dash-subtab-content active">
     <!-- TRAINING CALENDAR CARD -->
     <div class="cal-container">
@@ -109,6 +109,24 @@
       <div id="calendarDaySummary" class="cal-day-summary" style="display:none;"></div>
     </div>
 
+    <!-- PERSONAL BESTS CARD -->
+    <div class="glass-card">
+      <div class="card-title">🏆 Personal Bests Records</div>
+      <div class="pb-grid">
+        <div>
+          <div class="label-caps" style="margin-bottom:8px;">Top Trick Bests</div>
+          <div id="pbTricksList" class="pb-list"></div>
+        </div>
+        <div>
+          <div class="label-caps" style="margin-bottom:8px;">Top Combo Bests</div>
+          <div id="pbCombosList" class="pb-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUBTAB 2: STATS (PERFORMANCE METRICS, FILTERS & CHARTS) -->
+  <div id="dashSubTab-stats" class="dash-subtab-content" style="display:none;">
     <!-- CORE KPI METRICS MATRIX GRID -->
     <div id="dashboardMetricsContainer">
       <div class="metrics-grid">
@@ -135,7 +153,7 @@
       </div>
     </div>
 
-    <!-- DASHBOARD FILTERS CARD -->
+    <!-- STATS FILTERS CARD -->
     <div class="glass-card">
       <div class="card-title">Filter Your Stats</div>
 
@@ -214,23 +232,6 @@
     <div class="glass-card">
       <div class="card-title">Falls / Impacts Count Over Time</div>
       <div class="chart-container"><canvas id="chartFalls"></canvas></div>
-    </div>
-  </div>
-
-  <!-- SUBTAB 2: PERSONAL BESTS -->
-  <div id="dashSubTab-pb" class="dash-subtab-content" style="display:none;">
-    <div class="glass-card">
-      <div class="card-title">🏆 Personal Bests Records</div>
-      <div class="pb-grid">
-        <div>
-          <div class="label-caps" style="margin-bottom:8px;">Top Trick Bests</div>
-          <div id="pbTricksList" class="pb-list"></div>
-        </div>
-        <div>
-          <div class="label-caps" style="margin-bottom:8px;">Top Combo Bests</div>
-          <div id="pbCombosList" class="pb-list"></div>
-        </div>
-      </div>
     </div>
   </div>
 

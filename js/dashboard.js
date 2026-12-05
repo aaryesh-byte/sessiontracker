@@ -200,9 +200,9 @@ let calSelectedDate = null;
       renderTrainingCalendar();
       renderPersonalBests();
 
-      // Only render charts if Overview subtab is active and visible
-      const overviewPanel = document.getElementById('dashSubTab-overview');
-      if (overviewPanel && overviewPanel.style.display !== 'none') {
+      // Render charts if Stats subtab is active and visible
+      const statsPanel = document.getElementById('dashSubTab-stats');
+      if (statsPanel && statsPanel.style.display !== 'none') {
         renderChartSuccessRate(filtered);
         renderChartCones(filtered);
         renderChartTricks(filtered);
@@ -212,24 +212,25 @@ let calSelectedDate = null;
 
     function switchDashboardSubTab(subTabKey) {
       const overviewPanel = document.getElementById('dashSubTab-overview');
-      const pbPanel = document.getElementById('dashSubTab-pb');
+      const statsPanel = document.getElementById('dashSubTab-stats');
       const btnOverview = document.getElementById('btnDashSubOverview');
-      const btnPB = document.getElementById('btnDashSubPB');
+      const btnStats = document.getElementById('btnDashSubStats');
 
-      if (!overviewPanel || !pbPanel) return;
+      if (!overviewPanel || !statsPanel) return;
 
       if (subTabKey === 'overview') {
         overviewPanel.style.display = 'block';
-        pbPanel.style.display = 'none';
+        statsPanel.style.display = 'none';
         if (btnOverview) btnOverview.classList.add('active');
-        if (btnPB) btnPB.classList.remove('active');
-        renderAnalytics();
+        if (btnStats) btnStats.classList.remove('active');
+        renderTrainingCalendar();
+        renderPersonalBests();
       } else {
         overviewPanel.style.display = 'none';
-        pbPanel.style.display = 'block';
+        statsPanel.style.display = 'block';
         if (btnOverview) btnOverview.classList.remove('active');
-        if (btnPB) btnPB.classList.add('active');
-        renderPersonalBests();
+        if (btnStats) btnStats.classList.add('active');
+        renderAnalytics();
       }
     }
 
