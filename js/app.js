@@ -939,13 +939,16 @@ async function handleAuthSubmit(e) {
 
       const isDark = theme === 'dark';
       safeSetTextContent('themeBtnIcon', isDark ? '☀️' : '🌙');
+      safeSetTextContent('themeMenuIcon', isDark ? '☀️' : '🌙');
 
       Chart.defaults.color = isDark ? '#83958c' : '#52635a';
       Chart.defaults.borderColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)';
 
       const dashTab = document.getElementById('tab-dashboard');
       if (appState.currentUser && dashTab && dashTab.classList.contains('active')) {
-        renderAnalytics();
+        if (typeof updateSkaterHeroBanner === 'function') updateSkaterHeroBanner();
+        if (typeof renderTrainingCalendar === 'function') renderTrainingCalendar();
+        if (typeof renderAnalytics === 'function') renderAnalytics();
       }
     }
 

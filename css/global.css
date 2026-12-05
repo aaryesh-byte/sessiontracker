@@ -535,14 +535,22 @@ header {
 
 /* SKATER HERO OVERVIEW BANNER (MATCHING REFERENCE UI) */
 .skater-hero-card {
-  background: linear-gradient(145deg, #10151a 0%, #131b1f 60%, rgba(0, 255, 194, 0.05) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-razor);
   border-radius: var(--radius-lg);
   padding: 26px 28px 20px 28px;
   margin-bottom: 18px;
   box-shadow: var(--card-shadow);
   position: relative;
   overflow: hidden;
+}
+
+[data-theme="dark"] .skater-hero-card {
+  background: linear-gradient(145deg, #12161a 0%, #161c22 65%, rgba(0, 255, 194, 0.04) 100%);
+}
+
+[data-theme="light"] .skater-hero-card {
+  background: #ffffff;
 }
 
 .skater-hero-card::before {
@@ -597,14 +605,10 @@ header {
   font-family: var(--font-display);
   font-size: 2.1rem;
   font-weight: 800;
-  color: #ffffff;
+  color: var(--on-surface);
   letter-spacing: -0.02em;
   line-height: 1.15;
   margin-bottom: 6px;
-}
-
-[data-theme="light"] .skater-hero-name {
-  color: var(--on-surface);
 }
 
 .skater-hero-cycle {
@@ -625,11 +629,11 @@ header {
   min-height: 44px;
   padding: 0 24px;
   background: var(--primary);
-  color: #061e16;
+  color: var(--primary-dark);
   font-weight: 800;
   font-size: 0.875rem;
   border-radius: var(--radius-md);
-  box-shadow: 0 4px 20px rgba(0, 255, 194, 0.25);
+  box-shadow: 0 4px 20px var(--primary-glow);
   white-space: nowrap;
 }
 
@@ -648,18 +652,13 @@ header {
 }
 
 .status-tile {
-  background: rgba(0, 0, 0, 0.28);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--bg-container);
+  border: 1px solid var(--border-razor);
   border-radius: var(--radius-md);
   padding: 10px 14px;
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-[data-theme="light"] .status-tile {
-  background: rgba(0, 0, 0, 0.03);
-  border-color: rgba(0, 0, 0, 0.08);
 }
 
 .status-tile-icon {
