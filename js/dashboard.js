@@ -221,18 +221,31 @@ let calSelectedDate = null;
       if (subTabKey === 'overview') {
         overviewPanel.style.display = 'block';
         statsPanel.style.display = 'none';
+        overviewPanel.classList.add('active');
+        statsPanel.classList.remove('active');
+
         if (btnOverview) btnOverview.classList.add('active');
         if (btnStats) btnStats.classList.remove('active');
+
         renderTrainingCalendar();
         renderPersonalBests();
       } else {
         overviewPanel.style.display = 'none';
         statsPanel.style.display = 'block';
+        overviewPanel.classList.remove('active');
+        statsPanel.classList.add('active');
+
         if (btnOverview) btnOverview.classList.remove('active');
         if (btnStats) btnStats.classList.add('active');
-        renderAnalytics();
+
+        // Let the DOM update its layout before rendering canvas charts
+        requestAnimationFrame(() => {
+          renderAnalytics();
+        });
       }
     }
+
+    window.switchDashboardSubTab = switchDashboardSubTab;
 
     window.switchDashboardSubTab = switchDashboardSubTab;
 
