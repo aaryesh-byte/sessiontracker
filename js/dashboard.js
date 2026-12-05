@@ -200,11 +200,40 @@ let calSelectedDate = null;
       renderTrainingCalendar();
       renderPersonalBests();
 
-      renderChartSuccessRate(filtered);
-      renderChartCones(filtered);
-      renderChartTricks(filtered);
-      renderChartFalls(filtered);
+      // Only render charts if Overview subtab is active and visible
+      const overviewPanel = document.getElementById('dashSubTab-overview');
+      if (overviewPanel && overviewPanel.style.display !== 'none') {
+        renderChartSuccessRate(filtered);
+        renderChartCones(filtered);
+        renderChartTricks(filtered);
+        renderChartFalls(filtered);
+      }
     }
+
+    function switchDashboardSubTab(subTabKey) {
+      const overviewPanel = document.getElementById('dashSubTab-overview');
+      const pbPanel = document.getElementById('dashSubTab-pb');
+      const btnOverview = document.getElementById('btnDashSubOverview');
+      const btnPB = document.getElementById('btnDashSubPB');
+
+      if (!overviewPanel || !pbPanel) return;
+
+      if (subTabKey === 'overview') {
+        overviewPanel.style.display = 'block';
+        pbPanel.style.display = 'none';
+        if (btnOverview) btnOverview.classList.add('active');
+        if (btnPB) btnPB.classList.remove('active');
+        renderAnalytics();
+      } else {
+        overviewPanel.style.display = 'none';
+        pbPanel.style.display = 'block';
+        if (btnOverview) btnOverview.classList.remove('active');
+        if (btnPB) btnPB.classList.add('active');
+        renderPersonalBests();
+      }
+    }
+
+    window.switchDashboardSubTab = switchDashboardSubTab;
 
     function getUserFilteredSessions() {
       if (!appState.currentUser || !appState.sessions) return [];
@@ -308,8 +337,11 @@ let calSelectedDate = null;
 
     function renderStreaks() {
       const streaks = calculateSkaterStreaks();
-      safeSetTextContent('streakCurrentVal', `${streaks.current} ${streaks.current === 1 ? 'Day' : 'Days'}`);
-      safeSetTextContent('streakLongestVal', `${streaks.longest} ${streaks.longest === 1 ? 'Day' : 'Days'}`);
+      // Keep values updated in both the hero banner and any auxiliary references
+      const elCurrent = document.getElementById('streakCurrentVal');
+      const elLongest = document.getElementById('streakLongestVal');
+      if (elCurrent) elCurrent.textContent = `${streaks.current} ${streaks.current === 1 ? 'Day' : 'Days'}`;
+      if (elLongest) elLongest.textContent = `${streaks.longest} ${streaks.longest === 1 ? 'Day' : 'Days'}`;
     }
 
     function updateSkaterHeroBanner() {
