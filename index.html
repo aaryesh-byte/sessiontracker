@@ -125,7 +125,8 @@
     </div>
 
     <!-- DESKTOP CENTER NAVIGATION -->
-    <nav class="desktop-nav">
+    <nav class="desktop-nav" id="desktopNavContainer">
+      <div class="nav-glider-pill desktop-glider" id="desktopNavGlider"></div>
       <a class="desktop-nav-item active" id="deskNav-dashboard" onclick="switchTab('dashboard')">
         <span>📊</span> Overview
       </a>
@@ -306,20 +307,21 @@
   </footer>
 
   <!-- FLOATING BOTTOM NAVIGATION BAR (MOBILE / TABLET) -->
-  <nav class="bottom-nav">
-    <a class="nav-item active" onclick="switchTab('dashboard', this)">
+  <nav class="bottom-nav" id="mobileBottomNavContainer">
+    <div class="nav-glider-pill mobile-glider" id="mobileNavGlider"></div>
+    <a class="nav-item active" id="mobNav-dashboard" onclick="switchTab('dashboard', this)">
       <span class="nav-icon">📊</span>
       <span>Overview</span>
     </a>
-    <a class="nav-item" onclick="switchTab('log', this)">
+    <a class="nav-item" id="mobNav-log" onclick="switchTab('log', this)">
       <span class="nav-icon">⏱️</span>
       <span>Train</span>
     </a>
-    <a class="nav-item" onclick="switchTab('history', this)">
+    <a class="nav-item" id="mobNav-history" onclick="switchTab('history', this)">
       <span class="nav-icon">📜</span>
       <span>History</span>
     </a>
-    <a class="nav-item" onclick="switchTab('tricks', this)">
+    <a class="nav-item" id="mobNav-tricks" onclick="switchTab('tricks', this)">
       <span class="nav-icon">🛹</span>
       <span>My Tricks</span>
     </a>

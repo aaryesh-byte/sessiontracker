@@ -1025,6 +1025,7 @@ async function handleAuthSubmit(e) {
       initSessionItems();
 
       switchTab('dashboard');
+      setTimeout(syncAllNavGliders, 150);
     }
 
     function toggleHeaderDropdown(e) {
@@ -1073,6 +1074,40 @@ async function handleAuthSubmit(e) {
       showToast('Logged out of RollSync.', 'success');
     }
 
+function updateNavGlider(containerId, gliderId, activeItemSelector) {
+  const container = document.getElementById(containerId);
+  const glider = document.getElementById(gliderId);
+  if (!container || !glider) return;
+
+  const activeItem = container.querySelector(activeItemSelector);
+  if (!activeItem || activeItem.offsetWidth === 0) {
+    glider.style.opacity = '0';
+    return;
+  }
+
+  const containerRect = container.getBoundingClientRect();
+  const itemRect = activeItem.getBoundingClientRect();
+
+  const leftOffset = itemRect.left - containerRect.left;
+  const width = itemRect.width;
+  const height = itemRect.height;
+  const topOffset = itemRect.top - containerRect.top;
+
+  glider.style.width = `${width}px`;
+  glider.style.height = `${height}px`;
+  glider.style.transform = `translate3d(${leftOffset}px, ${topOffset}px, 0)`;
+  glider.style.opacity = '1';
+}
+
+function syncAllNavGliders() {
+  updateNavGlider('desktopNavContainer', 'desktopNavGlider', '.desktop-nav-item.active');
+  updateNavGlider('mobileBottomNavContainer', 'mobileNavGlider', '.nav-item.active');
+}
+
+window.addEventListener('resize', () => {
+  syncAllNavGliders();
+});
+
 async function switchTab(tabId, el) {
   const pageMap = {
     dashboard: 'dashboard',
@@ -1084,17 +1119,21 @@ async function switchTab(tabId, el) {
   const page = pageMap[tabId];
   if (!page) return;
 
-  // Enforce instant scroll to top on every page transition
+  // Instant scroll to top on page transition
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   document.documentElement.scrollTop = 0;
   document.body.scrollTop = 0;
 
   document.querySelectorAll('.bottom-nav .nav-item').forEach(n => n.classList.remove('active'));
-  // Active nav items mapping: Dash (0) | Train (1) | History (2) | Custom Tricks (3)
-  const indexMap = { dashboard: 0, log: 1, history: 2, tricks: 3 };
-  const navItems = document.querySelectorAll('.bottom-nav .nav-item');
-  if (indexMap[tabId] !== undefined && navItems[indexMap[tabId]]) {
-    navItems[indexMap[tabId]].classList.add('active');
+  const mobNavEl = document.getElementById(`mobNav-${tabId}`);
+  if (mobNavEl) {
+    mobNavEl.classList.add('active');
+  } else {
+    const indexMap = { dashboard: 0, log: 1, history: 2, tricks: 3 };
+    const navItems = document.querySelectorAll('.bottom-nav .nav-item');
+    if (indexMap[tabId] !== undefined && navItems[indexMap[tabId]]) {
+      navItems[indexMap[tabId]].classList.add('active');
+    }
   }
 
   // Update desktop navigation highlight
@@ -1103,6 +1142,11 @@ async function switchTab(tabId, el) {
   if (deskNavEl) {
     deskNavEl.classList.add('active');
   }
+
+  // Trigger fluid spring animation to the selected tab
+  requestAnimationFrame(() => {
+    syncAllNavGliders();
+  });
 
   const container = document.getElementById('pageContainer');
   if (!container) return;
