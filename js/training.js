@@ -52,7 +52,7 @@
     function calculateCoachSuccessRate(targetAttempts, totalAttemptsTaken) {
       const target = Number(targetAttempts) || 0;
       const taken = Number(totalAttemptsTaken) || 0;
-      if (target <= 0 || taken <= 0) return 0;
+      if (target <= 0 || taken <= 0 || taken < target) return 0;
       return Math.min(100, parseFloat(((target / taken) * 100).toFixed(2)));
     }
 
@@ -60,35 +60,136 @@
       const item = appState.sessionItems[idx];
       if (!item) return;
 
-      let val = rawVal === '' ? '' : Math.max(1, parseInt(rawVal, 10) || 1);
+      const numVal = rawVal === '' ? '' : parseInt(rawVal, 10);
 
       if (field === 'targetAttempts') {
-        item.targetAttempts = val;
+        item.targetAttempts = numVal === '' ? '' : Math.max(1, numVal || 1);
+        // If total attempts taken is smaller than target, automatically bump it
+        if (item.totalAttemptsTaken !== '' && Number(item.totalAttemptsTaken) < Number(item.targetAttempts)) {
+          item.totalAttemptsTaken = item.targetAttempts;
+          const takenInput = document.getElementById(`itemTotalAttemptsTaken_${idx}`);
+          if (takenInput) takenInput.value = item.totalAttemptsTaken;
+        }
       } else if (field === 'totalAttemptsTaken') {
-        item.totalAttemptsTaken = val;
+        item.totalAttemptsTaken = numVal === '' ? '' : Math.max(1, numVal || 1);
       }
 
       updateAttemptProgressBar(idx);
     }
 
-    function updateAttemptProgressBar(idx) {
-      const item = appState.sessionItems[idx];
-      if (!item) return;
-
-      const target = Number(item.targetAttempts) || 0;
-      const taken = Number(item.totalAttemptsTaken) || 0;
-      const percent = calculateCoachSuccessRate(target, taken);
-
-      const fillEl = document.getElementById(`attemptProgressFill_${idx}`);
-      const textEl = document.getElementById(`attemptProgressText_${idx}`);
-
-      if (fillEl) fillEl.style.width = `${percent}%`;
-      if (textEl) {
-        textEl.textContent = taken > 0 
-          ? `Efficiency: ${percent}% (${target} target / ${taken} attempts taken)`
-          : 'Enter attempts to calculate success rate';
+    // Check session date
+      if (!date) {
+        showToast('Please select a valid training date.', 'warning');
+        return false;
       }
-    }
+
+      // Check all items for completeness and validity
+      for (let i = 0; i < appState.sessionItems.length; i++) {
+        const item = appState.sessionItems[i];
+        const itemNum = i + 1;
+        const isCombo = item.type === 'combo';
+
+        if (!isCombo) {
+          // 1. Trick selection
+          if (!item.trickName || item.trickName.trim() === '') {
+            showToast(`Item #${itemNum}: Please choose a trick from the dropdown.`, 'warning');
+            return false;
+          }
+
+          // 2. Target Cones
+          if (item.targetCones === '' || item.targetCones === undefined || item.targetCones === null) {
+            showToast(`Item #${itemNum} (${item.trickName}): Target Cones cannot be empty.`, 'warning');
+            return false;
+          }
+          const tCones = Number(item.targetCones);
+          if (isNaN(tCones) || tCones <= 0) {
+            showToast(`Item #${itemNum} (${item.trickName}): Target Cones must be a number greater than 0.`, 'warning');
+            return false;
+          }
+
+          // 3. Target Attempts
+          if (item.targetAttempts === '' || item.targetAttempts === undefined || item.targetAttempts === null) {
+            showToast(`Item #${itemNum} (${item.trickName}): Target Attempts cannot be empty.`, 'warning');
+            return false;
+          }
+          const tAtt = Number(item.targetAttempts);
+          if (isNaN(tAtt) || tAtt <= 0) {
+            showToast(`Item #${itemNum} (${item.trickName}): Target Attempts must be greater than 0.`, 'warning');
+            return false;
+          }
+
+          // 4. Total Attempts Taken
+          if (item.totalAttemptsTaken === '' || item.totalAttemptsTaken === undefined || item.totalAttemptsTaken === null) {
+            showToast(`Item #${itemNum} (${item.trickName}): Total Attempts Taken cannot be empty.`, 'warning');
+            return false;
+          }
+          const taken = Number(item.totalAttemptsTaken);
+          if (isNaN(taken) || taken <= 0) {
+            showToast(`Item #${itemNum} (${item.trickName}): Total Attempts Taken must be greater than 0.`, 'warning');
+            return false;
+          }
+
+          // 5. Total Taken must be >= Target Attempts
+          if (taken < tAtt) {
+            showToast(`Item #${itemNum} (${item.trickName}): Total Attempts Taken (${taken}) cannot be less than Target Attempts (${tAtt}).`, 'warning');
+            return false;
+          }
+
+        } else {
+          // Combo Sequence Validations
+          const slots = item.slots || [];
+          if (slots.length < 2) {
+            showToast(`Combo #${itemNum}: A combo requires at least 2 trick positions.`, 'warning');
+            return false;
+          }
+
+          for (let s = 0; s < slots.length; s++) {
+            const slot = slots[s];
+            if (!slot.selectedTrick || slot.selectedTrick.trim() === '') {
+              showToast(`Combo #${itemNum}: Position #${s + 1} has no trick selected.`, 'warning');
+              return false;
+            }
+
+            if (slot.cones === '' || slot.cones === undefined || slot.cones === null) {
+              showToast(`Combo #${itemNum}: Please enter the Cones / Spins count for Position #${s + 1} (${slot.selectedTrick}).`, 'warning');
+              return false;
+            }
+            const sCones = Number(slot.cones);
+            if (isNaN(sCones) || sCones < 0) {
+              showToast(`Combo #${itemNum}: Position #${s + 1} cones count cannot be negative.`, 'warning');
+              return false;
+            }
+          }
+
+          // Combo Target Attempts
+          if (item.targetAttempts === '' || item.targetAttempts === undefined || item.targetAttempts === null) {
+            showToast(`Combo #${itemNum}: Target Attempts cannot be empty.`, 'warning');
+            return false;
+          }
+          const tAtt = Number(item.targetAttempts);
+          if (isNaN(tAtt) || tAtt <= 0) {
+            showToast(`Combo #${itemNum}: Target Attempts must be greater than 0.`, 'warning');
+            return false;
+          }
+
+          // Combo Total Attempts Taken
+          if (item.totalAttemptsTaken === '' || item.totalAttemptsTaken === undefined || item.totalAttemptsTaken === null) {
+            showToast(`Combo #${itemNum}: Total Attempts Taken cannot be empty.`, 'warning');
+            return false;
+          }
+          const taken = Number(item.totalAttemptsTaken);
+          if (isNaN(taken) || taken <= 0) {
+            showToast(`Combo #${itemNum}: Total Attempts Taken must be greater than 0.`, 'warning');
+            return false;
+          }
+
+          // Total Taken >= Target Attempts
+          if (taken < tAtt) {
+            showToast(`Combo #${itemNum}: Total Attempts Taken (${taken}) cannot be less than Target Attempts (${tAtt}).`, 'warning');
+            return false;
+          }
+        }
+      }
 
     window.calculateCoachSuccessRate = calculateCoachSuccessRate;
 
@@ -1402,7 +1503,7 @@ async function handleMultiSessionSubmit(e) {
 
           return `<div style="font-size:0.85rem; padding:6px 0; border-bottom:1px solid var(--border-razor); text-align:left; color:var(--on-surface);">
             <div style="font-weight:700; color:var(--primary);">🔗 ${name}</div>
-            <div style="font-size:0.8rem; color:var(--on-surface); margin-top:2px;">Target Attempts: ${tAtt} | Taken: ${taken} (${rate}% Efficiency)</div>
+            <div style="font-size:0.8rem; color:var(--on-surface); margin-top:2px;">Required: ${tAtt} | Total Taken: ${taken} (${rate}% Success Rate)</div>
             ${subTricksHtml}
           </div>`;
         }
@@ -1412,7 +1513,7 @@ async function handleMultiSessionSubmit(e) {
         const tCones = it.targetCones !== undefined ? it.targetCones : (it.targetcones || 0);
 
         return `<div style="font-size:0.85rem; padding:6px 0; border-bottom:1px solid var(--border-razor); text-align:left; color:var(--on-surface);">
-          <span style="font-weight:700;">${name}</span> — ${tCones} ${unitLabel} | ${tAtt} target / ${taken} attempts taken (${rate}% Efficiency)
+          <span style="font-weight:700;">${name}</span> — Target: ${tCones} ${unitLabel} | Required: ${tAtt} | Total Taken: ${taken} (${rate}% Success Rate)
         </div>`;
       }).join('');
 

@@ -603,33 +603,27 @@ let calSelectedDate = null;
         const sType = s.sessionType || s.sessiontype;
         if (sType === 'Rest' || (s.trickName || s.trickname) === 'Rest Day') return;
 
-        const targetCones = Number(s.targetCones || s.targetcones || 0);
-        const completedCones = Number(s.completedCones || s.completedcones || 0);
-        const targetAtt = Number(s.targetAttempts || s.targetattempts || 0);
-        const completedAtt = Number(s.completedAttempts || s.completedattempts || 0);
+        const tAtt = Number(s.targetAttempts || s.targetattempts || 0);
+        const taken = Number(s.totalAttemptsTaken || s.totalattemptstaken || s.completedAttempts || tAtt);
 
-        let target = 0;
-        let completed = 0;
-
-        if (sType === 'Combo' || targetCones <= 0) {
-          target = targetAtt;
-          completed = completedAtt;
+        let sessionRate = 0;
+        if (tAtt > 0 && taken >= tAtt) {
+          sessionRate = (tAtt / taken) * 100;
+        } else if (s.successRate !== undefined && Number(s.successRate) > 0) {
+          sessionRate = Number(s.successRate);
         } else {
-          target = targetCones;
-          completed = completedCones;
+          return;
         }
 
-        if (target <= 0) return;
-
-        if (!grouped[s.date]) grouped[s.date] = { target: 0, completed: 0 };
-        grouped[s.date].target += target;
-        grouped[s.date].completed += completed;
+        if (!grouped[s.date]) grouped[s.date] = [];
+        grouped[s.date].push(sessionRate);
       });
 
       const labels = Object.keys(grouped).sort();
       const data = labels.map(d => {
-        const item = grouped[d];
-        return item.target > 0 ? ((item.completed / item.target) * 100).toFixed(1) : 0;
+        const rates = grouped[d];
+        const avg = rates.reduce((a, b) => a + b, 0) / rates.length;
+        return parseFloat(avg.toFixed(2));
       });
 
       appState.charts.successRate = new Chart(ctx, {
