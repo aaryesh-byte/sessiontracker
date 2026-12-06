@@ -1941,6 +1941,15 @@ input:focus, select:focus, textarea:focus {
   margin-bottom: 12px;
 }
 
+@keyframes bounceDown {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(4px);
+  }
+}
+
 /* EMPTY STATES & TOASTS */
 .empty-state {
   text-align: center;

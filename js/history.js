@@ -165,9 +165,27 @@
             `;
           }
 
-          const tAttempts = Number(s.targetAttempts || s.targetattempts || 0);
-          const cAttempts = Number(s.completedAttempts || s.completedattempts || 0);
-          const attRate = tAttempts > 0 ? Math.min(100, Math.round((cAttempts / tAttempts) * 100)) : null;
+          // Extract metadata if notes contain stringified JSON
+          let meta = s.itemMetadata || null;
+          let displayNotes = s.notes || '';
+          if (!meta && typeof displayNotes === 'string' && displayNotes.trim().startsWith('{')) {
+            try {
+              meta = JSON.parse(displayNotes);
+              displayNotes = meta.userNotes || meta.notes || '';
+            } catch(e) {}
+          } else if (meta && meta.userNotes !== undefined) {
+            displayNotes = meta.userNotes;
+          }
+
+          let tAttempts = Number(s.targetAttempts || s.targetattempts || (meta && meta.targetAttempts) || 10);
+          let taken = Number(s.totalAttemptsTaken || s.totalattemptstaken || (meta && meta.totalAttemptsTaken) || s.completedAttempts || tAttempts);
+
+          if (tAttempts <= 0) tAttempts = 10;
+          if (taken <= 0) taken = tAttempts;
+
+          const calculatedRate = (typeof calculateCoachSuccessRate === 'function')
+            ? calculateCoachSuccessRate(tAttempts, taken)
+            : (taken > 0 ? Math.min(100, parseFloat(((tAttempts / taken) * 100).toFixed(2))) : 100);
 
           if (isCombo) {
             const subTricks = typeof extractComboSubTricks === 'function' ? extractComboSubTricks(s) : [];
@@ -195,62 +213,50 @@
                       <span class="badge badge-combo">Combo Sequence</span> <span class="badge badge-family">Fam ${s.family || 'Custom'}</span>
                     </div>
                   </div>
-                  <span class="badge" style="background:${success >= 80 ? 'rgba(0, 255, 194, 0.15)' : 'rgba(245, 158, 11, 0.15)'}; color:${success >= 80 ? 'var(--primary)' : '#fbbf24'}; border: 1px solid ${success >= 80 ? 'var(--primary-dim)' : 'rgba(245, 158, 11, 0.3)'}">
-                    ${success}% Accuracy
+                  <span class="badge" style="background:${calculatedRate >= 80 ? 'rgba(0, 255, 194, 0.15)' : 'rgba(245, 158, 11, 0.15)'}; color:${calculatedRate >= 80 ? 'var(--primary)' : '#fbbf24'}; border: 1px solid ${calculatedRate >= 80 ? 'var(--primary-dim)' : 'rgba(245, 158, 11, 0.3)'}">
+                    ${calculatedRate}% Success
                   </span>
                 </div>
                 <div class="history-stats">
-                  ${tAttempts > 0 ? `<span style="color:var(--primary); font-weight:700;">🔄 Attempts Completed: ${cAttempts} / ${tAttempts} (${attRate}%)</span>` : ''}
-                  <span>🚨 Falls: ${s.falls || 0}</span>
+                  <span style="color:var(--primary); font-weight:700;">🎯 Target Attempts: ${tAttempts} | Total Taken: ${taken}</span>
                 </div>
                 ${subTricks.length > 0 ? `<div class="history-perf-pills" style="margin-top:8px;">${subTricksPills}</div>` : ''}
-                ${s.notes ? `<div style="font-size:0.8125rem; color:var(--on-surface); margin-top:8px; font-style:italic; border-top:1px solid var(--border-razor); padding-top:6px;">"${s.notes}"</div>` : ''}
+                ${displayNotes ? `<div style="font-size:0.8125rem; color:var(--on-surface); margin-top:8px; font-style:italic; border-top:1px solid var(--border-razor); padding-top:6px;">"${displayNotes}"</div>` : ''}
               </div>
             `;
           }
 
           return `
             <div class="history-item" style="margin-bottom:8px;">
-              <div class="history-header">
-                <div>
-                  <div class="history-title">${s.trickName || s.trickname}</div>
-                  <div style="font-size:0.75rem; color:var(--on-surface-muted); margin-top:2px;">
+              <div class="history-header" style="align-items:center;">
+                <div style="flex:1; min-width:0;">
+                  <div class="history-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.trickName || s.trickname}</div>
+                  <div style="font-size:0.75rem; color:var(--on-surface-muted); margin-top:4px; display:flex; gap:6px; flex-wrap:wrap;">
                     <span class="badge badge-category">${s.category}</span> <span class="badge badge-family">Fam ${s.family}</span>
                   </div>
                 </div>
-                <span class="badge" style="background:${success >= 80 ? 'rgba(0, 255, 194, 0.15)' : 'rgba(245, 158, 11, 0.15)'}; color:${success >= 80 ? 'var(--primary)' : '#fbbf24'}; border: 1px solid ${success >= 80 ? 'var(--primary-dim)' : 'rgba(245, 158, 11, 0.3)'}">
-                  ${success}% Success
+                <span class="badge" style="flex-shrink:0; background:${calculatedRate >= 80 ? 'rgba(0, 255, 194, 0.15)' : 'rgba(245, 158, 11, 0.15)'}; color:${calculatedRate >= 80 ? 'var(--primary)' : '#fbbf24'}; border: 1px solid ${calculatedRate >= 80 ? 'var(--primary-dim)' : 'rgba(245, 158, 11, 0.3)'}">
+                  ${calculatedRate}% Success
                 </span>
               </div>
               <div class="history-stats">
-                <span>🎯 Target: ${target}</span>
-                <span>✅ Completed: ${completed}</span>
-                <span>⚠️ Missed: ${missed}</span>
-                <span>🚨 Falls: ${s.falls}</span>
-                ${tAttempts > 0 ? `<span style="color:var(--primary); font-weight:700;">🔄 Attempts: ${cAttempts}/${tAttempts} (${attRate}%)</span>` : ''}
+                <span>🎯 Target Cones: ${target}</span>
+                <span style="color:var(--primary); font-weight:700;">🔄 Attempts: ${tAttempts} target / ${taken} taken</span>
               </div>
-              ${s.notes ? `<div style="font-size:0.8125rem; color:var(--on-surface); margin-top:8px; font-style:italic; border-top:1px solid var(--border-razor); padding-top:6px;">"${s.notes}"</div>` : ''}
+              ${displayNotes ? `<div style="font-size:0.8125rem; color:var(--on-surface); margin-top:8px; font-style:italic; border-top:1px solid var(--border-razor); padding-top:6px;">"${displayNotes}"</div>` : ''}
             </div>
           `;
         }).join('');
 
         return `
-          <div class="history-day-card" style="background:var(--bg-surface); border:1px solid var(--border-razor); border-radius:var(--radius-lg); padding:14px; margin-bottom:14px; box-shadow:var(--card-shadow);">
-            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-razor); padding-bottom:10px; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
-              <div>
-                <div style="font-family:var(--font-display); font-weight:800; font-size:1rem; color:var(--on-surface); display:flex; align-items:center; gap:6px;">
-                  <span>🗓️</span> <span>${dateKey}</span> <span style="font-size:0.75rem; color:var(--on-surface-muted); font-weight:normal;">(${formattedDate})</span>
-                </div>
-                <div class="label-caps" style="margin-top:2px;">${dayItems.length} practice item${dayItems.length > 1 ? 's' : ''} logged</div>
-              </div>
-              ${!isRestDay ? `
-                <button type="button" class="btn btn-secondary btn-sm" onclick="generateDailySummaryFromHistory('${dateKey}')" title="Generate coach summary for ${dateKey}" style="border-color:var(--primary-dim); color:var(--primary);">
-                  📋 Generate Summary
-                </button>
-              ` : ''}
+          <section class="history-day-group">
+            <div class="history-day-header">
+              <strong>${formattedDate}</strong>
+              ${isRestDay ? '<span class="badge badge-rest">Rest Day</span>' : ''}
             </div>
             ${itemsHtml}
-          </div>
+            <button class="btn" type="button" onclick="generateDailySummaryFromHistory('${dateKey}')">Generate Summary</button>
+          </section>
         `;
       }).join('');
     }
@@ -374,6 +380,8 @@
       return lines.join('\n');
     }
 
+    window.renderHistory = renderHistory;
+    window.clearHistoryDateFilter = clearHistoryDateFilter;
     window.generateDailySummaryFromHistory = generateDailySummaryFromHistory;
     window.handleGenerateWeeklySummaryClick = handleGenerateWeeklySummaryClick;
     window.generateWeeklyReportText = generateWeeklyReportText;

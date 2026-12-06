@@ -307,14 +307,22 @@ async function handleAuthSubmit(e) {
         const targetCones = r.targetCones !== undefined ? Number(r.targetCones) : Number(r.targetcones || 0);
         const completedCones = r.completedCones !== undefined ? Number(r.completedCones) : Number(r.completedcones || 0);
         let targetAttempts = r.targetAttempts !== undefined ? Number(r.targetAttempts) : (r.targetattempts !== undefined ? Number(r.targetattempts) : (parsedTargetAttempts !== undefined ? parsedTargetAttempts : 10));
+        let totalAttemptsTaken = r.totalAttemptsTaken !== undefined ? Number(r.totalAttemptsTaken) : (r.totalattemptstaken !== undefined ? Number(r.totalattemptstaken) : undefined);
         let completedAttempts = r.completedAttempts !== undefined ? Number(r.completedAttempts) : (r.completedattempts !== undefined ? Number(r.completedattempts) : (parsedCompletedAttempts !== undefined ? parsedCompletedAttempts : undefined));
 
-        if (completedAttempts === undefined) {
-          if (targetCones > 0 && completedCones > 0) {
-            completedAttempts = Math.min(targetAttempts, Math.round((completedCones / targetCones) * targetAttempts));
+        // Backward compatibility fallback for legacy logs
+        if (totalAttemptsTaken === undefined || totalAttemptsTaken <= 0) {
+          if (completedAttempts !== undefined && completedAttempts > 0 && targetAttempts > 0) {
+            totalAttemptsTaken = targetAttempts >= completedAttempts 
+              ? Math.round(targetAttempts * (targetAttempts / completedAttempts)) 
+              : targetAttempts;
           } else {
-            completedAttempts = 0;
+            totalAttemptsTaken = targetAttempts || 10;
           }
+        }
+
+        if (completedAttempts === undefined) {
+          completedAttempts = targetAttempts;
         }
 
         let parsedDate = '';
@@ -348,14 +356,12 @@ async function handleAuthSubmit(e) {
         }
 
         let calculatedSuccessRate = 0;
-        const isCombo = sType === 'Combo';
-
-        if (isCombo || targetCones === 0) {
-          const attRate = targetAttempts > 0 ? parseFloat(((completedAttempts / targetAttempts) * 100).toFixed(1)) : 0;
-          calculatedSuccessRate = (parsedRate !== null && parsedRate > 0) ? parsedRate : attRate;
-        } else {
-          const coneRate = targetCones > 0 ? parseFloat(((completedCones / targetCones) * 100).toFixed(1)) : 0;
-          calculatedSuccessRate = (parsedRate !== null && parsedRate > 0) ? parsedRate : coneRate;
+        if (targetAttempts > 0 && totalAttemptsTaken > 0) {
+          calculatedSuccessRate = Math.min(100, parseFloat(((targetAttempts / totalAttemptsTaken) * 100).toFixed(2)));
+        } else if (parsedRate !== null && parsedRate > 0) {
+          calculatedSuccessRate = parsedRate;
+        } else if (targetCones > 0 && completedCones > 0) {
+          calculatedSuccessRate = parseFloat(((completedCones / targetCones) * 100).toFixed(2));
         }
 
         return {
@@ -374,6 +380,7 @@ async function handleAuthSubmit(e) {
           successRate: calculatedSuccessRate,
           connectedCompletion: r.connectedCompletion || r.connectedcompletion || 'N/A',
           targetAttempts: targetAttempts,
+          totalAttemptsTaken: totalAttemptsTaken,
           completedAttempts: completedAttempts,
           performanceScore: pScore,
           smoothnessScore: sScore,

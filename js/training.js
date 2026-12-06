@@ -25,12 +25,9 @@
           trickName: '',
           category: '',
           family: '',
-          target: '',
-          completed: '',
-          missed: '',
+          targetCones: '',
           targetAttempts: 10,
-          completedAttempts: 0,
-          falls: 0,
+          totalAttemptsTaken: 10,
           notes: '',
           searchFilter: ''
         });
@@ -45,44 +42,30 @@
             { categoryFilter: 'ALL', familyFilter: 'ALL', searchFilter: '', selectedTrick: '', cones: '', category: '', family: '' }
           ],
           targetAttempts: 10,
-          completedAttempts: 0,
-          falls: 0,
+          totalAttemptsTaken: 10,
           notes: ''
         });
       }
       renderSessionItems();
     }
 
+    function calculateCoachSuccessRate(targetAttempts, totalAttemptsTaken) {
+      const target = Number(targetAttempts) || 0;
+      const taken = Number(totalAttemptsTaken) || 0;
+      if (target <= 0 || taken <= 0) return 0;
+      return Math.min(100, parseFloat(((target / taken) * 100).toFixed(2)));
+    }
+
     function onAttemptInputChange(idx, field, rawVal) {
       const item = appState.sessionItems[idx];
       if (!item) return;
 
-      let val = rawVal === '' ? 0 : Math.max(0, parseInt(rawVal, 10) || 0);
+      let val = rawVal === '' ? '' : Math.max(1, parseInt(rawVal, 10) || 1);
 
       if (field === 'targetAttempts') {
         item.targetAttempts = val;
-        if (item.completedAttempts > item.targetAttempts) {
-          item.completedAttempts = item.targetAttempts;
-          const compInput = document.getElementById(`itemCompAttempts_${idx}`);
-          if (compInput) compInput.value = item.completedAttempts;
-        } else if (!item.userModifiedCompAttempts && item.target && item.completed !== '') {
-          const tCones = Number(item.target) || 0;
-          const cCones = Number(item.completed) || 0;
-          if (tCones > 0) {
-            item.completedAttempts = Math.min(val, Math.round((cCones / tCones) * val));
-            const compInput = document.getElementById(`itemCompAttempts_${idx}`);
-            if (compInput) compInput.value = item.completedAttempts;
-          }
-        }
-      } else if (field === 'completedAttempts') {
-        item.userModifiedCompAttempts = true;
-        const maxTarget = item.targetAttempts || 0;
-        if (maxTarget > 0 && val > maxTarget) {
-          val = maxTarget;
-          const compInput = document.getElementById(`itemCompAttempts_${idx}`);
-          if (compInput) compInput.value = val;
-        }
-        item.completedAttempts = val;
+      } else if (field === 'totalAttemptsTaken') {
+        item.totalAttemptsTaken = val;
       }
 
       updateAttemptProgressBar(idx);
@@ -93,15 +76,21 @@
       if (!item) return;
 
       const target = Number(item.targetAttempts) || 0;
-      const completed = Number(item.completedAttempts) || 0;
-      const percent = target > 0 ? Math.min(100, Math.round((completed / target) * 100)) : 0;
+      const taken = Number(item.totalAttemptsTaken) || 0;
+      const percent = calculateCoachSuccessRate(target, taken);
 
       const fillEl = document.getElementById(`attemptProgressFill_${idx}`);
       const textEl = document.getElementById(`attemptProgressText_${idx}`);
 
       if (fillEl) fillEl.style.width = `${percent}%`;
-      if (textEl) textEl.textContent = `${completed} / ${target} completed (${percent}%)`;
+      if (textEl) {
+        textEl.textContent = taken > 0 
+          ? `Efficiency: ${percent}% (${target} target / ${taken} attempts taken)`
+          : 'Enter attempts to calculate success rate';
+      }
     }
+
+    window.calculateCoachSuccessRate = calculateCoachSuccessRate;
 
     window.onAttemptInputChange = onAttemptInputChange;
     window.updateAttemptProgressBar = updateAttemptProgressBar;
@@ -413,9 +402,9 @@
 
       if (!appState.sessionItems || appState.sessionItems.length === 0) {
         container.innerHTML = `
-          <div class="empty-state" style="padding:16px 12px; border:1px dashed var(--border-razor); border-radius:var(--radius-md); margin-bottom:12px; text-align:center; cursor:pointer;" onclick="addSessionItem('single')">
-            <div class="empty-icon" style="font-size:1.2rem; margin-bottom:4px;">➕</div>
-            <div class="empty-text" style="margin-bottom:0; font-size:0.875rem; font-weight:600; color:var(--primary);">Click here to add a trick or a combo</div>
+          <div class="empty-state" style="padding:16px 12px; border:1px dashed var(--border-razor); border-radius:var(--radius-md); margin-bottom:12px; text-align:center; cursor:default;">
+            <div style="font-size:1.15rem; line-height:1; color:var(--primary); margin-bottom:4px; animation: bounceDown 1.5s infinite;">↓</div>
+            <div style="font-size:0.8125rem; font-weight:600; color:var(--on-surface-muted);">Use the buttons below to add an individual trick or trick combo</div>
           </div>
         `;
         return;
@@ -428,6 +417,8 @@
 
         const filteredTricks = allTricks.filter(t => t && matchTrickKeywords(t.name || t.trickname, item.searchFilter || ''));
         const hasMatch = item.trickName ? filteredTricks.some(t => t && (t.name || t.trickname) === item.trickName) : false;
+
+        const currentRate = calculateCoachSuccessRate(item.targetAttempts || 10, item.totalAttemptsTaken || 10);
 
         return `
           <div class="session-item-card ${isCollapsed ? 'is-collapsed' : ''}">
@@ -460,8 +451,8 @@
                       </select>
                     </div>
                     <div class="form-group">
-                      <label>Category / Family</label>
-                      <input type="text" value="${item.category ? item.category + ' (Fam ' + item.family + ')' : ''}" placeholder="Auto-detected from trick" readonly style="background:var(--bg-container-high); font-weight:700;">
+                      <label>1. Target Cones</label>
+                      <input type="number" min="1" placeholder="e.g. 5" value="${item.targetCones !== undefined && item.targetCones !== '' ? item.targetCones : ''}" oninput="appState.sessionItems[${idx}].targetCones = this.value === '' ? '' : parseInt(this.value, 10);">
                     </div>
                   </div>
                 ` : `
@@ -532,13 +523,13 @@
                               <input type="text" class="search-input" style="padding:6px 6px 6px 28px; font-size:0.75rem;" placeholder="Search trick in position..." value="${slot.searchFilter || ''}" oninput="onComboSlotSearchInput(${idx}, ${sIdx}, this.value)">
                             </div>
                             <select id="comboTrickSelect_${idx}_${sIdx}" style="font-size:0.75rem; padding:6px 8px;" onchange="onComboSlotTrickChange(${idx}, ${sIdx}, this.value)">
-                          <option value="" disabled ${!slot.selectedTrick ? 'selected' : ''}>-- Add a trick to your combo --</option>
-                          ${slot.selectedTrick && !hasSlotMatch ? `<option value="${slot.selectedTrick}" selected>${slot.selectedTrick} (${slot.category} - Fam ${slot.family})</option>` : ''}
-                          ${sFiltered.map(t => {
-                            const name = t.name || t.trickname;
-                            return `<option value="${name}" ${name === slot.selectedTrick ? 'selected' : ''}>${name} (${t.category} - Fam ${t.family})</option>`;
-                          }).join('')}
-                        </select>
+                              <option value="" disabled ${!slot.selectedTrick ? 'selected' : ''}>-- Add a trick to your combo --</option>
+                              ${slot.selectedTrick && !hasSlotMatch ? `<option value="${slot.selectedTrick}" selected>${slot.selectedTrick} (${slot.category} - Fam ${slot.family})</option>` : ''}
+                              ${sFiltered.map(t => {
+                                const name = t.name || t.trickname;
+                                return `<option value="${name}" ${name === slot.selectedTrick ? 'selected' : ''}>${name} (${t.category} - Fam ${t.family})</option>`;
+                              }).join('')}
+                            </select>
                           </div>
                           <div class="form-group" style="margin-bottom:0;">
                             <label style="font-size:0.75rem;">Cones / Spins Count</label>
@@ -552,59 +543,36 @@
                   </div>
                 `}
 
-                ${!isCombo ? `
-                  <div class="row-3">
-                    <div class="form-group">
-                      <label>Target Cones</label>
-                      <input type="number" min="1" placeholder="Target cones" value="${item.target !== undefined && item.target !== '' ? item.target : ''}" oninput="appState.sessionItems[${idx}].target = this.value === '' ? '' : parseInt(this.value, 10); autoCalcItemMissed(${idx});">
-                    </div>
-                    <div class="form-group">
-                      <label>Completed</label>
-                      <input type="number" min="0" placeholder="Completed" value="${item.completed !== undefined && item.completed !== '' ? item.completed : ''}" oninput="appState.sessionItems[${idx}].completed = this.value === '' ? '' : parseInt(this.value, 10); autoCalcItemMissed(${idx});">
-                    </div>
-                    <div class="form-group">
-                      <label>Kicked/Missed</label>
-                      <input type="number" id="itemMissed_${idx}" min="0" placeholder="Missed" value="${item.missed !== undefined && item.missed !== '' ? item.missed : ''}" oninput="appState.sessionItems[${idx}].missed = this.value === '' ? '' : parseInt(this.value, 10);">
-                    </div>
-                  </div>
-                ` : ''}
-
-                <!-- Attempt Tracking with Dynamic Progress Bar -->
+                <!-- Attempt Tracking & Success Rate Calculation -->
                 <div class="attempt-tracker-box">
                   <div class="row-2" style="margin-bottom:8px;">
                     <div class="form-group" style="margin-bottom:0;">
-                      <label>Target Attempts</label>
+                      <label>${isCombo ? '1.' : '2.'} Target Attempts (Required)</label>
                       <input type="number" min="1" id="itemTargetAttempts_${idx}" value="${item.targetAttempts !== undefined && item.targetAttempts !== '' ? item.targetAttempts : 10}" oninput="onAttemptInputChange(${idx}, 'targetAttempts', this.value)">
                     </div>
                     <div class="form-group" style="margin-bottom:0;">
-                      <label>Completed Attempts</label>
-                      <input type="number" min="0" id="itemCompAttempts_${idx}" value="${item.completedAttempts !== undefined && item.completedAttempts !== '' ? item.completedAttempts : 0}" oninput="onAttemptInputChange(${idx}, 'completedAttempts', this.value)">
+                      <label>${isCombo ? '2.' : '3.'} Total Attempts Taken</label>
+                      <input type="number" min="1" id="itemTotalAttemptsTaken_${idx}" value="${item.totalAttemptsTaken !== undefined && item.totalAttemptsTaken !== '' ? item.totalAttemptsTaken : 10}" oninput="onAttemptInputChange(${idx}, 'totalAttemptsTaken', this.value)">
                     </div>
                   </div>
 
                   <!-- Live Progress Bar -->
                   <div class="attempt-progress-wrap">
                     <div class="attempt-progress-header">
-                      <span class="label-caps" style="font-size:0.625rem;">Attempt Completion</span>
+                      <span class="label-caps" style="font-size:0.625rem;">Calculated Success Rate</span>
                       <span id="attemptProgressText_${idx}" class="attempt-progress-stat">
-                        ${item.completedAttempts || 0} / ${item.targetAttempts || 10} completed (${item.targetAttempts > 0 ? Math.min(100, Math.round(((item.completedAttempts || 0) / item.targetAttempts) * 100)) : 0}%)
+                        Efficiency: ${currentRate}% (${item.targetAttempts || 10} target / ${item.totalAttemptsTaken || 10} attempts taken)
                       </span>
                     </div>
                     <div class="attempt-progress-track">
-                      <div id="attemptProgressFill_${idx}" class="attempt-progress-fill" style="width: ${item.targetAttempts > 0 ? Math.min(100, Math.round(((item.completedAttempts || 0) / item.targetAttempts) * 100)) : 0}%;"></div>
+                      <div id="attemptProgressFill_${idx}" class="attempt-progress-fill" style="width: ${currentRate}%;"></div>
                     </div>
                   </div>
                 </div>
 
-                <div class="row-2">
-                  <div class="form-group" style="margin-bottom:0;">
-                    <label>Falls Count</label>
-                    <input type="number" min="0" placeholder="e.g. 0" value="${item.falls !== undefined && item.falls !== '' ? item.falls : ''}" oninput="appState.sessionItems[${idx}].falls = this.value === '' ? '' : parseInt(this.value, 10);">
-                  </div>
-                  <div class="form-group" style="margin-bottom:0;">
-                    <label>Item Notes</label>
-                    <input type="text" value="${item.notes || ''}" oninput="appState.sessionItems[${idx}].notes = this.value;" placeholder="Specific notes for this drill">
-                  </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label>${isCombo ? '3.' : '4.'} Item Notes</label>
+                  <input type="text" value="${item.notes || ''}" oninput="appState.sessionItems[${idx}].notes = this.value;" placeholder="Specific notes for this drill">
                 </div>
               </div>
             ` : ''}
@@ -937,25 +905,29 @@ async function handleMultiSessionSubmit(e) {
         const item = validDrillItems[i];
         const isCombo = item.type === 'combo';
 
+        const tAtt = Number(item.targetAttempts) || 0;
+        const taken = Number(item.totalAttemptsTaken) || 0;
+
+        if (tAtt <= 0) {
+          showToast(`Please enter a valid target attempt count (> 0) for #${i + 1}.`, 'warning');
+          return;
+        }
+
+        if (taken <= 0) {
+          showToast(`Please enter a valid total attempts taken count (> 0) for #${i + 1}.`, 'warning');
+          return;
+        }
+
         if (isCombo) {
           const validSlots = (item.slots || []).filter(s => s && s.selectedTrick && s.selectedTrick.trim() !== '');
           if (validSlots.length < 2) {
             showToast(`Please select at least 2 tricks for Combo #${i + 1}.`, 'warning');
             return;
           }
-          const tAtt = Number(item.targetAttempts) || 0;
-          if (tAtt <= 0) {
-            showToast(`Please enter a valid target attempt count (> 0) for Combo #${i + 1}.`, 'warning');
-            return;
-          }
         } else {
-          if (item.target === '' || item.target === undefined || isNaN(Number(item.target)) || Number(item.target) <= 0) {
+          const tCones = Number(item.targetCones || item.target || 0);
+          if (tCones <= 0) {
             showToast(`Please enter a valid target cone count (> 0) for Item #${i + 1}.`, 'warning');
-            return;
-          }
-
-          if (item.completed === '' || item.completed === undefined || isNaN(Number(item.completed)) || Number(item.completed) < 0) {
-            showToast(`Please enter a valid completed cone count for Item #${i + 1}.`, 'warning');
             return;
           }
         }
@@ -974,21 +946,18 @@ async function handleMultiSessionSubmit(e) {
         // Format individual trick and combo items
         validDrillItems.forEach(item => {
           const isCombo = item.type === 'combo';
-          let target = isCombo ? 0 : Number(item.target || 0);
-          let completed = isCombo ? 0 : Number(item.completed || 0);
-          let missed = isCombo ? 0 : (item.missed !== '' && item.missed !== undefined ? Number(item.missed) : Math.max(0, target - completed));
-
-          let connRate = 'N/A';
           let comboName = item.trickName;
           let comboCat = item.category || 'OTHERS';
           let comboFam = item.family || 'Custom';
 
-          let tAtt = item.targetAttempts !== undefined && item.targetAttempts !== '' ? Number(item.targetAttempts) : 10;
-          let cAtt = item.completedAttempts !== undefined && item.completedAttempts !== '' ? Number(item.completedAttempts) : 0;
+          const tAtt = Number(item.targetAttempts) || 10;
+          const taken = Number(item.totalAttemptsTaken) || tAtt;
+          const itemSuccessRate = calculateCoachSuccessRate(tAtt, taken);
+
+          let targetCones = 0;
+          let completedCones = 0;
 
           if (isCombo) {
-            connRate = tAtt > 0 ? ((cAtt / tAtt) * 100).toFixed(1) + '%' : '0.0%';
-
             if (item.slots && item.slots.length > 0) {
               const validSlots = item.slots.filter(s => s && s.selectedTrick);
               comboName = validSlots.map(s => s.selectedTrick).join(' → ');
@@ -996,14 +965,12 @@ async function handleMultiSessionSubmit(e) {
                 comboCat = validSlots[0].category || 'OTHERS';
                 comboFam = validSlots[0].family || 'Custom';
               }
+              completedCones = validSlots.reduce((acc, s) => acc + (Number(s.cones) || 0), 0);
             }
           } else {
-            if (cAtt === 0 && completed > 0 && !item.userModifiedCompAttempts) {
-              cAtt = target > 0 ? Math.min(tAtt, Math.round((completed / target) * tAtt)) : 0;
-            }
+            targetCones = Number(item.targetCones || item.target || 0);
+            completedCones = targetCones; // Clean execution target repetitions attained
           }
-
-          cAtt = Math.min(tAtt, Math.max(0, cAtt));
 
           const comboSlotsList = isCombo ? (item.slots ? item.slots.filter(s => s && s.selectedTrick).map(s => ({
             name: s.selectedTrick,
@@ -1015,13 +982,10 @@ async function handleMultiSessionSubmit(e) {
           const metaObj = {
             userNotes: item.notes || '',
             targetAttempts: tAtt,
-            completedAttempts: cAtt,
+            totalAttemptsTaken: taken,
+            completedAttempts: tAtt,
             comboSlots: comboSlotsList
           };
-
-          const itemSuccessRate = isCombo
-            ? (tAtt > 0 ? parseFloat(((cAtt / tAtt) * 100).toFixed(1)) : 0)
-            : (target > 0 ? parseFloat(((completed / target) * 100).toFixed(1)) : 0);
 
           formattedPayloadItems.push({
             sessionId: sessionId,
@@ -1032,14 +996,15 @@ async function handleMultiSessionSubmit(e) {
             trickName: comboName || (isCombo ? 'Combo Sequence' : item.trickName),
             category: comboCat,
             family: comboFam,
-            targetCones: target,
-            completedCones: completed,
-            missedCones: missed,
+            targetCones: targetCones,
+            completedCones: completedCones,
+            missedCones: 0,
             targetAttempts: tAtt,
-            completedAttempts: cAtt,
-            falls: item.falls !== '' && item.falls !== undefined ? Number(item.falls) : 0,
+            totalAttemptsTaken: taken,
+            completedAttempts: tAtt,
+            falls: 0,
             successRate: itemSuccessRate,
-            connectedCompletion: isCombo ? connRate : 'N/A',
+            connectedCompletion: isCombo ? `${itemSuccessRate}%` : 'N/A',
             notes: JSON.stringify(metaObj),
             itemMetadata: metaObj
           });
@@ -1244,7 +1209,7 @@ async function handleMultiSessionSubmit(e) {
           const name = t.trickName || t.trickname || 'Trick';
           const attempts = extractItemAttempts(t);
           const cones = extractItemCones(t);
-          lines.push(`   ${name} - Attempts: ${attempts.completed}/${attempts.target} | ${cones.unitLabel.charAt(0).toUpperCase() + cones.unitLabel.slice(1)}: ${cones.completed}/${cones.target}`);
+          lines.push(`   ${name} - Target: ${cones.target} ${cones.unitLabel} | Attempts: ${attempts.target} target / ${attempts.taken} taken (${attempts.rate}%)`);
         });
         sectionCounter++;
       }
@@ -1262,7 +1227,7 @@ async function handleMultiSessionSubmit(e) {
           const attempts = extractItemAttempts(cb);
           const subTricks = extractComboSubTricks(cb);
 
-          lines.push(`   Combo ${cIdx + 1} (${name}) - Attempts: ${attempts.completed}/${attempts.target}`);
+          lines.push(`   Combo ${cIdx + 1} (${name}) - Attempts: ${attempts.target} target / ${attempts.taken} taken (${attempts.rate}%)`);
           if (subTricks.length > 0) {
             subTricks.forEach(sub => {
               const stName = typeof sub === 'object' ? (sub.name || sub.selectedTrick || '') : sub;
@@ -1350,20 +1315,22 @@ async function handleMultiSessionSubmit(e) {
 
     function extractItemAttempts(item) {
       let target = item.targetAttempts !== undefined ? Number(item.targetAttempts) : (item.targetattempts !== undefined ? Number(item.targetattempts) : 0);
-      let completed = item.completedAttempts !== undefined ? Number(item.completedAttempts) : (item.completedattempts !== undefined ? Number(item.completedattempts) : 0);
+      let taken = item.totalAttemptsTaken !== undefined ? Number(item.totalAttemptsTaken) : (item.totalattemptstaken !== undefined ? Number(item.totalattemptstaken) : 0);
 
-      if ((target === 0 || isNaN(target)) && item.notes && typeof item.notes === 'string' && item.notes.startsWith('{')) {
+      if (item.notes && typeof item.notes === 'string' && item.notes.startsWith('{')) {
         try {
           const parsed = JSON.parse(item.notes);
           if (parsed.targetAttempts !== undefined) target = Number(parsed.targetAttempts);
-          if (parsed.completedAttempts !== undefined) completed = Number(parsed.completedAttempts);
+          if (parsed.totalAttemptsTaken !== undefined) taken = Number(parsed.totalAttemptsTaken);
+          else if (parsed.completedAttempts !== undefined && taken === 0) taken = Number(parsed.completedAttempts);
         } catch(e) {}
       }
 
       if (target === 0 || isNaN(target)) target = 10;
-      if (isNaN(completed)) completed = 0;
+      if (taken === 0 || isNaN(taken)) taken = target;
 
-      return { target, completed };
+      const rate = calculateCoachSuccessRate(target, taken);
+      return { target, taken, rate };
     }
 
     function extractComboSubTricks(item) {
@@ -1415,8 +1382,9 @@ async function handleMultiSessionSubmit(e) {
         const sType = it.sessionType || it.sessiontype || 'Single';
         const isCombo = sType === 'Combo';
         const name = it.trickName || it.trickname || 'Trick';
-        const cAtt = it.completedAttempts !== undefined ? it.completedAttempts : (it.completedattempts || 0);
-        const tAtt = it.targetAttempts !== undefined ? it.targetAttempts : (it.targetattempts || 10);
+        const tAtt = Number(it.targetAttempts || 10);
+        const taken = Number(it.totalAttemptsTaken || tAtt);
+        const rate = calculateCoachSuccessRate(tAtt, taken);
 
         if (isCombo) {
           const subTricks = extractComboSubTricks(it);
@@ -1434,7 +1402,7 @@ async function handleMultiSessionSubmit(e) {
 
           return `<div style="font-size:0.85rem; padding:6px 0; border-bottom:1px solid var(--border-razor); text-align:left; color:var(--on-surface);">
             <div style="font-weight:700; color:var(--primary);">🔗 ${name}</div>
-            <div style="font-size:0.8rem; color:var(--on-surface); margin-top:2px;">Completed: ${cAtt}/${tAtt} attempts</div>
+            <div style="font-size:0.8rem; color:var(--on-surface); margin-top:2px;">Target Attempts: ${tAtt} | Taken: ${taken} (${rate}% Efficiency)</div>
             ${subTricksHtml}
           </div>`;
         }
@@ -1444,7 +1412,7 @@ async function handleMultiSessionSubmit(e) {
         const tCones = it.targetCones !== undefined ? it.targetCones : (it.targetcones || 0);
 
         return `<div style="font-size:0.85rem; padding:6px 0; border-bottom:1px solid var(--border-razor); text-align:left; color:var(--on-surface);">
-          <span style="font-weight:700;">${name}</span> — Max: ${tCones} ${unitLabel} | Completed: ${cAtt}/${tAtt} attempts
+          <span style="font-weight:700;">${name}</span> — ${tCones} ${unitLabel} | ${tAtt} target / ${taken} attempts taken (${rate}% Efficiency)
         </div>`;
       }).join('');
 
