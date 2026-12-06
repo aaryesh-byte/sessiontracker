@@ -1,12 +1,15 @@
 // Training session functionality.
 
-
     function initSessionItems() {
+      if (!appState.sessionItems) appState.sessionItems = [];
       appState.sessionItems = [];
-      appState.sessionPerformances = [];
-      renderSessionItems();
-      renderSessionPerformanceSection();
+      if (typeof renderSessionItems === 'function') {
+        renderSessionItems();
+      }
     }
+
+    // Attach to window immediately so other scripts can access it regardless of script execution order
+    window.initSessionItems = initSessionItems;
 
     function toggleSessionItemCollapse(idx) {
       if (appState.sessionItems[idx]) {

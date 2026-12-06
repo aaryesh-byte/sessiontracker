@@ -401,7 +401,12 @@ async function handleAuthSubmit(e) {
         loginForm.addEventListener('submit', handleAuthSubmit);
       }
 
-      initSessionItems();
+      // Safe invocation after all scripts have finished mounting
+      if (typeof initSessionItems === 'function') {
+        initSessionItems();
+      } else {
+        appState.sessionItems = [];
+      }
 
       const overlay = document.getElementById('authOverlay');
       if (overlay) overlay.style.display = 'flex';
@@ -1028,8 +1033,12 @@ async function handleAuthSubmit(e) {
       const logSkater = document.getElementById('logSkater');
       if (logSkater) logSkater.value = skaterName;
 
-      populateProgressTrickFilter();
-      initSessionItems();
+      if (typeof populateProgressTrickFilter === 'function') {
+        populateProgressTrickFilter();
+      }
+      if (typeof initSessionItems === 'function') {
+        initSessionItems();
+      }
 
       switchTab('dashboard');
       setTimeout(syncAllNavGliders, 150);
@@ -1173,7 +1182,11 @@ async function switchTab(tabId, el) {
       </div>
     `;
 
-    const response = await fetch(`pages/${page}.html`, { cache: 'no-store' });
+    // First try the root directory, fallback to pages/ if deployed in subfolders
+    let response = await fetch(`${page}.html`, { cache: 'no-store' });
+    if (!response.ok) {
+      response = await fetch(`pages/${page}.html`, { cache: 'no-store' });
+    }
     if (!response.ok) throw new Error(`Failed to load ${page}.html (${response.status})`);
     container.innerHTML = await response.text();
     container.dataset.page = tabId;
@@ -1205,9 +1218,14 @@ async function switchTab(tabId, el) {
       }
 
       if (!appState.sessionItems || appState.sessionItems.length === 0) {
-        initSessionItems();
+        if (typeof initSessionItems === 'function') {
+          initSessionItems();
+        } else {
+          appState.sessionItems = [];
+          if (typeof renderSessionItems === 'function') renderSessionItems();
+        }
       } else {
-        renderSessionItems();
+        if (typeof renderSessionItems === 'function') renderSessionItems();
       }
     }
     if (tabId === 'dashboard') {
