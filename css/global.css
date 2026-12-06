@@ -321,13 +321,16 @@ header {
 
 .nav-glider-pill {
   position: absolute;
+  top: 0;
+  left: 0;
   pointer-events: none;
   z-index: 1;
   transition: transform 0.38s cubic-bezier(0.34, 1.45, 0.64, 1),
               width 0.34s cubic-bezier(0.34, 1.45, 0.64, 1),
               height 0.28s ease,
               opacity 0.2s ease;
-  will-change: transform, width;
+  will-change: transform, width, height;
+  box-sizing: border-box;
 }
 
 .desktop-glider {
@@ -335,8 +338,6 @@ header {
   border: 1px solid var(--primary-dim);
   border-radius: var(--radius-pill);
   box-shadow: 0 0 14px var(--primary-glow);
-  top: 4px;
-  left: 0;
   opacity: 0;
 }
 
@@ -352,9 +353,12 @@ header {
   text-decoration: none;
   cursor: pointer;
   transition: color 0.25s ease;
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  line-height: 1;
+  box-sizing: border-box;
   background: transparent !important;
   border: 1px solid transparent !important;
 }

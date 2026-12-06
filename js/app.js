@@ -1085,13 +1085,11 @@ function updateNavGlider(containerId, gliderId, activeItemSelector) {
     return;
   }
 
-  const containerRect = container.getBoundingClientRect();
-  const itemRect = activeItem.getBoundingClientRect();
-
-  const leftOffset = itemRect.left - containerRect.left;
-  const width = itemRect.width;
-  const height = itemRect.height;
-  const topOffset = itemRect.top - containerRect.top;
+  // Use offsetLeft / offsetTop for exact pixel alignment relative to the positioned parent
+  const leftOffset = activeItem.offsetLeft;
+  const topOffset = activeItem.offsetTop;
+  const width = activeItem.offsetWidth;
+  const height = activeItem.offsetHeight;
 
   glider.style.width = `${width}px`;
   glider.style.height = `${height}px`;
