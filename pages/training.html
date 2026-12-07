@@ -38,10 +38,15 @@
 
       <!-- Training Log Components (Individual Trick / Combo) -->
       <div class="form-group" style="margin-top:16px;">
-        <label style="margin-bottom:8px;">Tricks &amp; Combos Practiced</label>
+        <label style="margin-bottom:8px;">Tricks & amp; Combos Practiced</label>
 
         <!-- Drills & Combos Container -->
-        <div id="sessionItemsContainer"></div>
+        <div id="sessionItemsContainer">
+          <div class="empty-state" style="padding:16px 12px; border:1px dashed var(--border-razor); border-radius:var(--radius-md); margin-bottom:12px; text-align:center; cursor:default;">
+            <div style="font-size:1.15rem; line-height:1; color:var(--primary); margin-bottom:4px; animation: bounceDown 1.5s infinite;">↓</div>
+            <div style="font-size:0.8125rem; font-weight:600; color:var(--on-surface-muted);">Use the buttons below to add an individual trick or trick combo</div>
+          </div>
+        </div>
 
         <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
           <button type="button" class="btn btn-secondary btn-sm" onclick="addSessionItem('single')">+ Individual Trick</button>

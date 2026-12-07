@@ -80,7 +80,27 @@
       updateAttemptProgressBar(idx);
     }
 
-    // Check session date
+    function updateAttemptProgressBar(idx) {
+      const item = appState.sessionItems[idx];
+      if (!item) return;
+
+      const tAtt = item.targetAttempts === '' || item.targetAttempts === undefined ? 0 : Number(item.targetAttempts);
+      const taken = item.totalAttemptsTaken === '' || item.totalAttemptsTaken === undefined ? 0 : Number(item.totalAttemptsTaken);
+      const currentRate = calculateCoachSuccessRate(tAtt, taken);
+
+      const textEl = document.getElementById(`attemptProgressText_${idx}`);
+      if (textEl) {
+        textEl.textContent = `Efficiency: ${currentRate}% (${tAtt} target / ${taken} attempts taken)`;
+      }
+
+      const fillEl = document.getElementById(`attemptProgressFill_${idx}`);
+      if (fillEl) {
+        fillEl.style.width = `${currentRate}%`;
+      }
+    }
+
+    function validateSessionItemsStrict(date) {
+      // Check session date
       if (!date) {
         showToast('Please select a valid training date.', 'warning');
         return false;
@@ -194,10 +214,13 @@
         }
       }
 
-    window.calculateCoachSuccessRate = calculateCoachSuccessRate;
+      return true;
+    }
 
+    window.calculateCoachSuccessRate = calculateCoachSuccessRate;
     window.onAttemptInputChange = onAttemptInputChange;
     window.updateAttemptProgressBar = updateAttemptProgressBar;
+    window.validateSessionItemsStrict = validateSessionItemsStrict;
 
     // Performance Session Handlers (Strict Initial Incomplete State)
     function addPerformanceToSession() { return;
@@ -986,55 +1009,17 @@ async function handleMultiSessionSubmit(e) {
         return Boolean(item.trickName && item.trickName.trim() !== '');
       });
 
-      // Detect valid Performance routines
+      // Detect Performance routines and drill/combo items
       const validPerfRuns = (appState.sessionPerformances || []).filter(p => p && p.items && p.items.length > 0);
+      const hasSessionItems = Array.isArray(appState.sessionItems) && appState.sessionItems.length > 0;
 
-      const hasValidContent = validDrillItems.length > 0 || validPerfRuns.length > 0;
-
-      if (!hasValidContent) {
+      if (!hasSessionItems && validPerfRuns.length === 0) {
         showToast('Please add at least one trick drill, combo, or Performance to save this session.', 'warning');
         return false;
       }
 
-      const hasValidPerformance = appState.sessionPerformances && appState.sessionPerformances.length > 0 && appState.sessionPerformances.some(p => p && p.items && p.items.length > 0);
-
-      // Must have at least one valid drill/combo OR at least one Performance
-      if (validDrillItems.length === 0 && !hasValidPerformance) {
-        showToast('Please add at least one trick drill, combo, or Performance to save this session.', 'warning');
-        return;
-      }
-
-      // Validate only explicitly configured drill/combo items
-      for (let i = 0; i < validDrillItems.length; i++) {
-        const item = validDrillItems[i];
-        const isCombo = item.type === 'combo';
-
-        const tAtt = Number(item.targetAttempts) || 0;
-        const taken = Number(item.totalAttemptsTaken) || 0;
-
-        if (tAtt <= 0) {
-          showToast(`Please enter a valid target attempt count (> 0) for #${i + 1}.`, 'warning');
-          return;
-        }
-
-        if (taken <= 0) {
-          showToast(`Please enter a valid total attempts taken count (> 0) for #${i + 1}.`, 'warning');
-          return;
-        }
-
-        if (isCombo) {
-          const validSlots = (item.slots || []).filter(s => s && s.selectedTrick && s.selectedTrick.trim() !== '');
-          if (validSlots.length < 2) {
-            showToast(`Please select at least 2 tricks for Combo #${i + 1}.`, 'warning');
-            return;
-          }
-        } else {
-          const tCones = Number(item.targetCones || item.target || 0);
-          if (tCones <= 0) {
-            showToast(`Please enter a valid target cone count (> 0) for Item #${i + 1}.`, 'warning');
-            return;
-          }
-        }
+      if (hasSessionItems && !validateSessionItemsStrict(date)) {
+        return false;
       }
 
       // Lock submit button and show loading indicator
@@ -1669,6 +1654,7 @@ async function handleMultiSessionSubmit(e) {
     window.handleRestDaySubmit = handleRestDaySubmit;
     // Global bindings to ensure dynamically loaded HTML handlers execute reliably
     window.initSessionItems = initSessionItems;
+    window.renderSessionItems = renderSessionItems;
     window.addSessionItem = addSessionItem;
     window.removeSessionItem = removeSessionItem;
     window.addComboSlot = addComboSlot;
