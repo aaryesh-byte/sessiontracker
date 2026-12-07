@@ -51,6 +51,10 @@ let calSelectedDate = null;
           appState.sessions = Array.isArray(json.data.sessions) ? normalizeSessionRecords(json.data.sessions) : [];
           appState.customTricks = Array.isArray(json.data.customTricks) ? json.data.customTricks : [];
 
+          if (typeof hydrateUserPreferencesAndContacts === 'function') {
+            hydrateUserPreferencesAndContacts(appState.currentUser, json.data);
+          }
+
           // 100% Cloud-Authoritative cross-device Master Performance sync
           const userKey = String(appState.currentUser.userId || activeSkater || activeUsername || '').toLowerCase();
           if (json.data.masterPerformance && typeof json.data.masterPerformance === 'object') {
@@ -626,6 +630,10 @@ let calSelectedDate = null;
         return parseFloat(avg.toFixed(2));
       });
 
+      `const styles = getComputedStyle(document.documentElement);
+      const primaryColor = styles.getPropertyValue('--primary').trim() || '#00ffc2';
+      const primarySoft = styles.getPropertyValue('--primary-soft').trim() || 'rgba(0, 255, 194, 0.12)';
+
       appState.charts.successRate = new Chart(ctx, {
         type: 'line',
         data: {
@@ -633,13 +641,13 @@ let calSelectedDate = null;
           datasets: [{
             label: 'Cone Success Rate %',
             data: data,
-            borderColor: '#00ffc2',
-            backgroundColor: 'rgba(0, 255, 194, 0.12)',
+            borderColor: primaryColor,
+            backgroundColor: primarySoft,
             fill: true,
             tension: 0.35,
             borderWidth: 2,
             pointRadius: 4,
-            pointBackgroundColor: '#00ffc2'
+            pointBackgroundColor: primaryColor
           }]
         },
         options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } } }
@@ -667,6 +675,9 @@ let calSelectedDate = null;
       });
 
       const labels = Object.keys(grouped).sort();
+      const styles = getComputedStyle(document.documentElement);
+      const primaryColor = styles.getPropertyValue('--primary').trim() || '#00ffc2';
+      const primarySoft = styles.getPropertyValue('--primary-soft').trim() || 'rgba(0, 255, 194, 0.12)';
 
       appState.charts.cones = new Chart(ctx, {
         type: 'line',
@@ -674,11 +685,11 @@ let calSelectedDate = null;
           labels: labels,
           datasets: [
             { label: 'Target Cones', data: labels.map(d => grouped[d].target), borderColor: '#83958c', backgroundColor: 'transparent', borderWidth: 2, tension: 0.3 },
-            { label: 'Completed Cones', data: labels.map(d => grouped[d].completed), borderColor: '#00ffc2', backgroundColor: 'rgba(0, 255, 194, 0.12)', fill: true, borderWidth: 2, tension: 0.3 }
+            { label: 'Completed Cones', data: labels.map(d => grouped[d].completed), borderColor: primaryColor, backgroundColor: primarySoft, fill: true, borderWidth: 2, tension: 0.3 }
           ]
         },
         options: { responsive: true, maintainAspectRatio: false }
-      });
+      });`
     }
 
 

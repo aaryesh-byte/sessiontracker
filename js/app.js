@@ -1,10 +1,19 @@
 // Shared application state and helpers.
+const ROLLSYNC_APP_VERSION = 'v2.6.0';
+
 let appState = {
       currentUser: null,
       authMode: 'login',
       isAuthenticating: false,
       sessions: [],
       customTricks: [],
+      emergencyContacts: [],
+      editingContactId: null,
+      isContactFormOpen: false,
+      settings: {
+        theme: localStorage.getItem('slalom_theme_mode') || 'dark',
+        accent: localStorage.getItem('slalom_accent_color') || 'original'
+      },
       sessionItems: [],
       calcSlots: [],
       deletingTrickId: null,
@@ -178,14 +187,7 @@ async function handleAuthSubmit(e) {
           appState.currentUser = authenticatedUser;
           appState.sessions = (json.data && Array.isArray(json.data.sessions)) ? normalizeSessionRecords(json.data.sessions) : [];
           appState.customTricks = (json.data && Array.isArray(json.data.customTricks)) ? json.data.customTricks : [];
-          
-          // Cloud database is 100% the SINGLE SOURCE OF TRUTH for Master Performance
-          const userKey = String(authenticatedUser.userId || authenticatedUser.username || authenticatedUser.skaterName || '').toLowerCase();
-          if (json.data && json.data.masterPerformance && typeof json.data.masterPerformance === 'object') {
-             // removed
-          } else {
-
-          }
+          hydrateUserPreferencesAndContacts(authenticatedUser, json.data || {});
 
           if (appState.authMode === 'register') {
             showToast(`Registration complete: Welcome ${authenticatedUser.skaterName}!`, 'success');
@@ -393,8 +395,22 @@ async function handleAuthSubmit(e) {
 
     window.normalizeSessionRecords = normalizeSessionRecords;
     window.addEventListener('DOMContentLoaded', () => {
-      const savedTheme = localStorage.getItem('slalom_theme') || 'dark';
-      applyTheme(savedTheme);
+      const savedThemeMode = localStorage.getItem('slalom_theme_mode') || localStorage.getItem('slalom_theme') || 'dark';
+      const savedAccent = localStorage.getItem('slalom_accent_color') || 'original';
+      appState.settings = { theme: savedThemeMode, accent: savedAccent };
+      applyTheme(savedThemeMode);
+      applyAccent(savedAccent);
+
+      if (window.matchMedia) {
+        const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+        const onSystemThemeChange = () => {
+          if ((appState.settings && appState.settings.theme) === 'system') {
+            applyTheme('system');
+          }
+        };
+        if (mediaQuery.addEventListener) mediaQuery.addEventListener('change', onSystemThemeChange);
+        else if (mediaQuery.addListener) mediaQuery.addListener(onSystemThemeChange);
+      }
 
       const loginForm = document.getElementById('loginForm');
       if (loginForm) {
@@ -418,6 +434,58 @@ async function handleAuthSubmit(e) {
     window.logout = logout;
     window.toggleTheme = toggleTheme;
 
+    function getUserStorageSuffix() {
+      if (!appState.currentUser) return 'guest';
+      return String(appState.currentUser.userId || appState.currentUser.username || appState.currentUser.skaterName || 'guest').trim().toLowerCase();
+    }
+
+    function escapeProfileHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function hydrateUserPreferencesAndContacts(user, cloudData) {
+      const userKey = String(user.userId || user.username || user.skaterName || 'guest').trim().toLowerCase();
+
+      // Hydrate Theme & Accent Settings (Cloud takes precedence when available)
+      let localSettings = null;
+      try {
+        const raw = localStorage.getItem(`rollsync_settings_${userKey}`);
+        if (raw) localSettings = JSON.parse(raw);
+      } catch (e) {}
+
+      const cloudSettings = cloudData && cloudData.settings && typeof cloudData.settings === 'object' ? cloudData.settings : null;
+      const resolvedTheme = (cloudSettings && cloudSettings.theme) || (localSettings && localSettings.theme) || localStorage.getItem('slalom_theme_mode') || 'dark';
+      const resolvedAccent = (cloudSettings && cloudSettings.accent) || (localSettings && localSettings.accent) || localStorage.getItem('slalom_accent_color') || 'original';
+
+      appState.settings = { theme: resolvedTheme, accent: resolvedAccent };
+      applyTheme(resolvedTheme);
+      applyAccent(resolvedAccent);
+
+      try {
+        localStorage.setItem(`rollsync_settings_${userKey}`, JSON.stringify(appState.settings));
+      } catch (e) {}
+
+      // Hydrate Emergency Contacts
+      let localContacts = [];
+      try {
+        const rawContacts = localStorage.getItem(`rollsync_contacts_${userKey}`);
+        if (rawContacts) localContacts = JSON.parse(rawContacts);
+      } catch (e) {}
+
+      if (cloudData && Array.isArray(cloudData.emergencyContacts)) {
+        appState.emergencyContacts = cloudData.emergencyContacts;
+        try {
+          localStorage.setItem(`rollsync_contacts_${userKey}`, JSON.stringify(appState.emergencyContacts));
+        } catch (e) {}
+      } else {
+        appState.emergencyContacts = Array.isArray(localContacts) ? localContacts : [];
+      }
+    }
+
     function openEditorialProfilePanel() {
       if (!appState.currentUser) return;
       let modal = document.getElementById('editorialProfileModal');
@@ -428,239 +496,217 @@ async function handleAuthSubmit(e) {
         document.body.appendChild(modal);
       }
 
+      appState.editingContactId = null;
+      appState.isContactFormOpen = false;
+      renderEditorialProfileModalContent();
+      modal.style.display = 'flex';
+    }
+
+    function renderEditorialProfileModalContent() {
+      const modal = document.getElementById('editorialProfileModal');
+      if (!modal || !appState.currentUser) return;
+
       const skaterName = appState.currentUser.skaterName || appState.currentUser.username || 'Skater';
       const username = appState.currentUser.username || '';
       const userId = appState.currentUser.userId || username;
-      const userRecords = typeof getUserFilteredSessions === 'function' ? getUserFilteredSessions() : appState.sessions;
-
-      const trainingRecords = userRecords.filter(s => (s.sessionType || s.sessiontype) !== 'Rest' && (s.trickName || s.trickname) !== 'Rest Day');
-      const restSessions = userRecords.filter(s => (s.sessionType || s.sessiontype) === 'Rest' || (s.trickName || s.trickname) === 'Rest Day');
-
-      const totalTrainingSessions = new Set(trainingRecords.map(s => s.date).filter(Boolean)).size;
-      const streakData = typeof calculateSkaterStreaks === 'function' ? calculateSkaterStreaks() : { current: 0, longest: 0, trainingDays: 0 };
+      const contacts = Array.isArray(appState.emergencyContacts) ? appState.emergencyContacts : [];
+      const editingContact = appState.editingContactId
+        ? contacts.find(c => String(c.id || c.contactId) === String(appState.editingContactId))
+        : null;
 
       modal.innerHTML = `
-        <div class="profile-editorial-wrap">
+        <div class="profile-editorial-wrap" style="max-width:540px;">
           <div class="profile-editorial-header">
-            <div style="display:flex; align-items:center; gap:14px;">
+            <div style="display:flex; align-items:center; gap:12px;">
               <div class="profile-editorial-avatar">🛼</div>
               <div>
-                <h2 id="profDisplaySkaterName" style="font-family:var(--font-display); font-size:1.35rem; font-weight:800; line-height:1.2;">${skaterName}</h2>
-                <div class="label-caps" id="profDisplayUsername" style="color:var(--primary); margin-top:2px;">User: @${username} • ID: ${userId}</div>
+                <h2 style="font-family:var(--font-display); font-size:1.25rem; font-weight:800; line-height:1.2;">${escapeProfileHtml(skaterName)}</h2>
+                <div class="label-caps" style="color:var(--primary); margin-top:2px;">@${escapeProfileHtml(username)} • ID: ${escapeProfileHtml(userId)}</div>
               </div>
             </div>
             <button type="button" class="cal-nav-btn" onclick="closeEditorialProfilePanel()" style="width:36px; height:36px;" title="Close Profile">✕</button>
           </div>
 
-          <!-- Quick Stats Banner -->
-          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:18px;">
-            <div class="metric-card" style="padding:10px;">
-              <div class="metric-label">Practice Days</div>
-              <div class="metric-value" style="font-size:1.2rem;">${streakData.trainingDays}</div>
-            </div>
-            <div class="metric-card" style="padding:10px;">
-              <div class="metric-label">Current Streak</div>
-              <div class="metric-value" style="font-size:1.2rem;">${streakData.current}d</div>
-            </div>
-            <div class="metric-card" style="padding:10px;">
-              <div class="metric-label">Longest Streak</div>
-              <div class="metric-value" style="font-size:1.2rem;">${streakData.longest}d</div>
-            </div>
-          </div>
-
-          <!-- Account Settings Section -->
-          <div class="glass-card" style="padding:16px; margin-bottom:14px; background:var(--bg-container);">
-            <div class="card-title" style="font-size:0.95rem; margin-bottom:10px;">⚙️ Skater Information</div>
-
-            <form id="profileInfoForm" onsubmit="handleProfileInfoUpdate(event)">
-              <div class="row-2">
-                <div class="form-group">
-                  <label>Skater Name</label>
-                  <input type="text" id="profInputSkaterName" value="${skaterName}" required>
-                </div>
-                <div class="form-group">
-                  <label>Username</label>
-                  <input type="text" id="profInputUsername" value="${username}" required>
-                </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px; flex-wrap:wrap;">
+              <div>
+                <div class="card-title" style="font-size:1rem; margin-bottom:2px;">🚨 Emergency Contacts</div>
+                <div style="font-size:0.75rem; color:var(--on-surface-muted);">People to contact in case of injury or emergency</div>
               </div>
-              <button type="submit" id="btnUpdateProfileInfo" class="btn btn-secondary btn-sm" style="width:auto;">
-                💾 Save Changes
-              </button>
-            </form>
-          </div>
+              ${!appState.isContactFormOpen ? `
+                <button type="button" class="btn btn-sm" onclick="openEmergencyContactForm(null)">+ Add Contact</button>
+              ` : ''}
+            </div>
 
-          <!-- Change Password Section -->
-          <div class="glass-card" style="padding:16px; margin-bottom:0; background:var(--bg-container);">
-            <div class="card-title" style="font-size:0.95rem; margin-bottom:10px;">🔒 Change Password</div>
+            <div class="ec-list">
+              ${contacts.length === 0 ? `
+                <div class="empty-state" style="padding:20px 12px; border:1px dashed var(--border-razor); border-radius:var(--radius-md);">
+                  <div class="empty-text" style="margin-bottom:0;">No emergency contacts added yet.</div>
+                </div>
+              ` : contacts.map(c => {
+                const cid = c.id || c.contactId;
+                return `
+                  <div class="ec-card">
+                    <div style="min-width:0; flex:1;">
+                      <div style="font-family:var(--font-display); font-weight:800; font-size:0.95rem; color:var(--on-surface);">
+                        ${escapeProfileHtml(c.name)}
+                      </div>
+                      <div style="font-family:var(--font-mono); font-size:0.72rem; color:var(--primary); margin-top:2px;">
+                        ${escapeProfileHtml(c.relationship || 'Contact')} • ${escapeProfileHtml(c.phone)}
+                      </div>
+                      ${c.notes ? `<div style="font-size:0.78rem; color:var(--on-surface-muted); margin-top:4px;">${escapeProfileHtml(c.notes)}</div>` : ''}
+                    </div>
+                    <div class="ec-card-actions">
+                      <button type="button" class="btn btn-secondary btn-sm" onclick="openEmergencyContactForm('${escapeProfileHtml(cid)}')">Edit</button>
+                      <button type="button" class="btn btn-danger btn-sm" onclick="deleteEmergencyContact('${escapeProfileHtml(cid)}')">Delete</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
 
-            <form id="profilePasswordForm" onsubmit="handleProfilePasswordChange(event)">
-              <div class="form-group">
-                <label>Current Password</label>
-                <input type="password" id="profCurrentPassword" placeholder="Enter current password" required autocomplete="current-password">
-              </div>
-              <div class="row-2">
-                <div class="form-group">
-                  <label>New Password</label>
-                  <input type="password" id="profNewPassword" placeholder="At least 6 characters" minlength="6" required autocomplete="new-password">
+            ${appState.isContactFormOpen ? `
+              <form class="ec-form-box" onsubmit="saveEmergencyContactSubmit(event)">
+                <div class="card-title" style="font-size:0.95rem; margin-bottom:12px;">
+                  ${editingContact ? 'Edit Emergency Contact' : 'Add Emergency Contact'}
                 </div>
-                <div class="form-group">
-                  <label>Confirm New Password</label>
-                  <input type="password" id="profConfirmPassword" placeholder="Confirm new password" minlength="6" required autocomplete="new-password">
+                <div class="row-2">
+                  <div class="form-group">
+                    <label>Full Name</label>
+                    <input type="text" id="ecInputName" placeholder="e.g. Jordan Lee" value="${editingContact ? escapeProfileHtml(editingContact.name) : ''}" required>
+                  </div>
+                  <div class="form-group">
+                    <label>Relationship</label>
+                    <input type="text" id="ecInputRel" placeholder="e.g. Parent, Coach" value="${editingContact ? escapeProfileHtml(editingContact.relationship) : ''}" required>
+                  </div>
                 </div>
-              </div>
-              <button type="submit" id="btnChangePassword" class="btn btn-secondary btn-sm" style="width:auto;">
-                🔑 Update Password
-              </button>
-            </form>
+                <div class="row-2">
+                  <div class="form-group">
+                    <label>Phone Number</label>
+                    <input type="text" id="ecInputPhone" placeholder="e.g. +1 555 234 5678" value="${editingContact ? escapeProfileHtml(editingContact.phone) : ''}" required>
+                  </div>
+                  <div class="form-group">
+                    <label>Notes (Optional)</label>
+                    <input type="text" id="ecInputNotes" placeholder="e.g. Primary ICE contact" value="${editingContact ? escapeProfileHtml(editingContact.notes || '') : ''}">
+                  </div>
+                </div>
+                <div style="display:flex; gap:10px; margin-top:8px;">
+                  <button type="button" class="btn btn-secondary" onclick="cancelEmergencyContactForm()">Cancel</button>
+                  <button type="submit" id="btnSaveEmergencyContact" class="btn">${editingContact ? 'Update Contact' : 'Save Contact'}</button>
+                </div>
+              </form>
+            ` : ''}
           </div>
         </div>
       `;
-
-      modal.style.display = 'flex';
     }
 
-    async function handleProfileInfoUpdate(e) {
-      if (e) e.preventDefault();
-      const btn = document.getElementById('btnUpdateProfileInfo');
-      const newSkaterName = document.getElementById('profInputSkaterName').value.trim();
-      const newUsername = document.getElementById('profInputUsername').value.trim();
+    function openEmergencyContactForm(contactId) {
+      appState.editingContactId = contactId || null;
+      appState.isContactFormOpen = true;
+      renderEditorialProfileModalContent();
+    }
 
-      if (!newSkaterName || !newUsername) {
-        showToast('Please provide both Skater Name and Username.', 'warning');
+    function cancelEmergencyContactForm() {
+      appState.editingContactId = null;
+      appState.isContactFormOpen = false;
+      renderEditorialProfileModalContent();
+    }
+
+    async function saveEmergencyContactSubmit(e) {
+      if (e) e.preventDefault();
+      if (!appState.currentUser) return;
+
+      const name = (document.getElementById('ecInputName').value || '').trim();
+      const relationship = (document.getElementById('ecInputRel').value || '').trim();
+      const phone = (document.getElementById('ecInputPhone').value || '').trim();
+      const notes = (document.getElementById('ecInputNotes').value || '').trim();
+
+      if (!name || !relationship || !phone) {
+        showToast('Please fill in Name, Relationship, and Phone Number.', 'warning');
         return;
       }
 
-      if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '⏳ Saving...';
-      }
-
-      const operation = async () => {
-        const payload = {
-          currentUserId: appState.currentUser.userId || '',
-          currentUsername: appState.currentUser.username || '',
-          newUsername: newUsername,
-          newSkaterName: newSkaterName
-        };
-
-        const res = await fetch(APPS_SCRIPT_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain' },
-          body: JSON.stringify({ action: 'updateProfile', payload })
-        });
-        return await res.json();
+      const userKey = getUserStorageSuffix();
+      const contactId = appState.editingContactId || ('EC-' + Date.now());
+      const contactObj = {
+        id: contactId,
+        contactId: contactId,
+        userId: userKey,
+        name,
+        relationship,
+        phone,
+        notes
       };
 
+      const list = Array.isArray(appState.emergencyContacts) ? [...appState.emergencyContacts] : [];
+      const existingIdx = list.findIndex(c => String(c.id || c.contactId) === String(contactId));
+      if (existingIdx >= 0) list[existingIdx] = contactObj;
+      else list.push(contactObj);
+
+      appState.emergencyContacts = list;
       try {
-        const json = await executeWithTimeout(operation, 12000, 'Profile update');
+        localStorage.setItem(`rollsync_contacts_${userKey}`, JSON.stringify(list));
+      } catch (err) {}
 
-        if (json.status === 'success') {
-          appState.currentUser.skaterName = newSkaterName;
-          appState.currentUser.username = newUsername;
+      appState.editingContactId = null;
+      appState.isContactFormOpen = false;
+      renderEditorialProfileModalContent();
+      showToast(existingIdx >= 0 ? 'Emergency contact updated!' : 'Emergency contact added!', 'success');
 
-          safeSetTextContent('profDisplaySkaterName', newSkaterName);
-          safeSetTextContent('profDisplayUsername', `User: @${newUsername} • ID: ${appState.currentUser.userId || newUsername}`);
-          safeSetTextContent('headerSkaterName', newSkaterName);
-
-          const logSkater = document.getElementById('logSkater');
-          if (logSkater) logSkater.value = newSkaterName;
-
-          showToast('Profile updated successfully!', 'success');
-        } else {
-          showToast(json.message || 'Could not update profile.', 'error');
-        }
-      } catch (err) {
-        console.error('Profile update failed:', err);
-        showOperationFailureModal(
-          err.isTimeout ? 'The update took longer than usual and timed out.' : 'Failed to connect to Google Sheets to save your profile.',
-          () => handleProfileInfoUpdate(null)
-        );
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.innerHTML = '💾 Save Changes';
-        }
+      if (APPS_SCRIPT_URL && APPS_SCRIPT_URL !== "YOUR_APPS_SCRIPT_WEB_APP_URL") {
+        try {
+          fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({
+              action: 'saveEmergencyContact',
+              payload: contactObj
+            })
+          });
+        } catch (err) { console.error('Cloud contact save error:', err); }
       }
     }
 
-    async function handleProfilePasswordChange(e) {
-      if (e) e.preventDefault();
-      const btn = document.getElementById('btnChangePassword');
-      const curPass = document.getElementById('profCurrentPassword').value.trim();
-      const newPass = document.getElementById('profNewPassword').value.trim();
-      const confPass = document.getElementById('profConfirmPassword').value.trim();
-
-      if (!curPass || !newPass || !confPass) {
-        showToast('Please fill in all password fields.', 'warning');
-        return;
-      }
-
-      if (newPass !== confPass) {
-        showToast('New passwords do not match.', 'warning');
-        return;
-      }
-
-      if (newPass.length < 6) {
-        showToast('New password must be at least 6 characters.', 'warning');
-        return;
-      }
-
-      if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '⏳ Updating...';
-      }
-
-      const operation = async () => {
-        const payload = {
-          userId: appState.currentUser.userId || '',
-          username: appState.currentUser.username || '',
-          currentPassword: curPass,
-          newPassword: newPass
-        };
-
-        const res = await fetch(APPS_SCRIPT_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain' },
-          body: JSON.stringify({ action: 'changePassword', payload })
-        });
-        return await res.json();
-      };
-
+    async function deleteEmergencyContact(contactId) {
+      if (!appState.currentUser) return;
+      const userKey = getUserStorageSuffix();
+      appState.emergencyContacts = (appState.emergencyContacts || []).filter(
+        c => String(c.id || c.contactId) !== String(contactId)
+      );
       try {
-        const json = await executeWithTimeout(operation, 12000, 'Password update');
+        localStorage.setItem(`rollsync_contacts_${userKey}`, JSON.stringify(appState.emergencyContacts));
+      } catch (err) {}
 
-        if (json.status === 'success') {
-          showToast('Password changed successfully!', 'success');
-          document.getElementById('profCurrentPassword').value = '';
-          document.getElementById('profNewPassword').value = '';
-          document.getElementById('profConfirmPassword').value = '';
-        } else {
-          showToast(json.message || 'Could not change password.', 'error');
-        }
-      } catch (err) {
-        console.error('Password change failed:', err);
-        showOperationFailureModal(
-          err.isTimeout ? 'Password update timed out. Please try again.' : 'Network error changing password.',
-          () => handleProfilePasswordChange(null)
-        );
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.innerHTML = '🔑 Update Password';
-        }
+      renderEditorialProfileModalContent();
+      showToast('Emergency contact deleted.', 'success');
+
+      if (APPS_SCRIPT_URL && APPS_SCRIPT_URL !== "YOUR_APPS_SCRIPT_WEB_APP_URL") {
+        try {
+          fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({
+              action: 'deleteEmergencyContact',
+              payload: { id: contactId, userId: userKey }
+            })
+          });
+        } catch (err) { console.error('Cloud contact delete error:', err); }
       }
     }
-
-    window.handleProfileInfoUpdate = handleProfileInfoUpdate;
-    window.handleProfilePasswordChange = handleProfilePasswordChange;
 
     function closeEditorialProfilePanel() {
       const modal = document.getElementById('editorialProfileModal');
       if (modal) modal.style.display = 'none';
     }
 
+    window.hydrateUserPreferencesAndContacts = hydrateUserPreferencesAndContacts;
     window.openEditorialProfilePanel = openEditorialProfilePanel;
     window.closeEditorialProfilePanel = closeEditorialProfilePanel;
+    window.openEmergencyContactForm = openEmergencyContactForm;
+    window.cancelEmergencyContactForm = cancelEmergencyContactForm;
+    window.saveEmergencyContactSubmit = saveEmergencyContactSubmit;
+    window.deleteEmergencyContact = deleteEmergencyContact;
 // 1. WORLD SKATE STANDARD — DETAILED RULES VIEWER
     function openWorldSkateRulesModal(sectionAnchor) {
       let modal = document.getElementById('worldSkateRulesModal');
@@ -945,14 +991,24 @@ async function handleAuthSubmit(e) {
     }
 
 
-    function applyTheme(theme) {
-      document.documentElement.setAttribute('data-theme', theme);
-      localStorage.setItem('slalom_theme', theme);
+    function resolveEffectiveTheme(themeMode) {
+      if (themeMode === 'system') {
+        return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+      }
+      return themeMode === 'light' ? 'light' : 'dark';
+    }
 
-      const isDark = theme === 'dark';
-      safeSetTextContent('themeBtnIcon', isDark ? '☀️' : '🌙');
-      safeSetTextContent('themeMenuIcon', isDark ? '☀️' : '🌙');
+    function applyTheme(themeMode) {
+      const mode = (themeMode === 'system' || themeMode === 'light' || themeMode === 'dark') ? themeMode : 'dark';
+      const resolvedTheme = resolveEffectiveTheme(mode);
 
+      document.documentElement.setAttribute('data-theme', resolvedTheme);
+      localStorage.setItem('slalom_theme_mode', mode);
+      localStorage.setItem('slalom_theme', resolvedTheme);
+      if (!appState.settings) appState.settings = {};
+      appState.settings.theme = mode;
+
+      const isDark = resolvedTheme === 'dark';
       Chart.defaults.color = isDark ? '#83958c' : '#52635a';
       Chart.defaults.borderColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)';
 
@@ -962,13 +1018,132 @@ async function handleAuthSubmit(e) {
         if (typeof renderTrainingCalendar === 'function') renderTrainingCalendar();
         if (typeof renderAnalytics === 'function') renderAnalytics();
       }
+
+      const settingsTab = document.getElementById('tab-settings');
+      if (settingsTab && settingsTab.classList.contains('active')) {
+        renderSettingsPage();
+      }
     }
 
+    function applyAccent(accentKey) {
+      const allowed = ['original', 'blue', 'red', 'orange'];
+      const accent = allowed.includes(accentKey) ? accentKey : 'original';
+
+      document.documentElement.setAttribute('data-accent', accent);
+      localStorage.setItem('slalom_accent_color', accent);
+      if (!appState.settings) appState.settings = {};
+      appState.settings.accent = accent;
+
+      const dashTab = document.getElementById('tab-dashboard');
+      if (appState.currentUser && dashTab && dashTab.classList.contains('active')) {
+        if (typeof renderAnalytics === 'function') renderAnalytics();
+      }
+
+      const settingsTab = document.getElementById('tab-settings');
+      if (settingsTab && settingsTab.classList.contains('active')) {
+        renderSettingsPage();
+      }
+    }
+
+    async function persistUserSettingsToCloud() {
+      if (!appState.currentUser) return;
+      const userKey = getUserStorageSuffix();
+      try {
+        localStorage.setItem(`rollsync_settings_${userKey}`, JSON.stringify(appState.settings));
+      } catch (e) {}
+
+      if (APPS_SCRIPT_URL && APPS_SCRIPT_URL !== "YOUR_APPS_SCRIPT_WEB_APP_URL") {
+        try {
+          fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({
+              action: 'saveUserSettings',
+              payload: {
+                userId: userKey,
+                theme: appState.settings.theme,
+                accent: appState.settings.accent
+              }
+            })
+          });
+        } catch (err) { console.error('Cloud settings sync error:', err); }
+      }
+    }
+
+    function setAppTheme(themeMode) {
+      applyTheme(themeMode);
+      persistUserSettingsToCloud();
+    }
+
+    function setAppAccent(accentKey) {
+      applyAccent(accentKey);
+      persistUserSettingsToCloud();
+    }
 
     function toggleTheme() {
       const current = document.documentElement.getAttribute('data-theme') || 'dark';
-      applyTheme(current === 'light' ? 'dark' : 'light');
+      setAppTheme(current === 'light' ? 'dark' : 'light');
     }
+
+    function renderSettingsPage() {
+      const container = document.getElementById('pageContainer');
+      if (!container) return;
+
+      const activeTheme = (appState.settings && appState.settings.theme) || localStorage.getItem('slalom_theme_mode') || 'dark';
+      const activeAccent = (appState.settings && appState.settings.accent) || localStorage.getItem('slalom_accent_color') || 'original';
+
+      const accents = [
+        { key: 'original', label: 'Original', swatch: '#00ffc2' },
+        { key: 'blue', label: 'Blue', swatch: '#3b82f6' },
+        { key: 'red', label: 'Red', swatch: '#ef4444' },
+        { key: 'orange', label: 'Orange', swatch: '#f97316' }
+      ];
+
+      container.innerHTML = `
+        <div id="tab-settings" class="tab-content active">
+          <div class="settings-section-card">
+            <div class="card-title">🎨 Appearance</div>
+
+            <div class="settings-group-label">Theme</div>
+            <div class="theme-segmented-group" role="group" aria-label="Theme selection">
+              <button type="button" class="theme-seg-btn ${activeTheme === 'system' ? 'active' : ''}" onclick="setAppTheme('system')">
+                <span>💻</span><span>System</span>
+              </button>
+              <button type="button" class="theme-seg-btn ${activeTheme === 'light' ? 'active' : ''}" onclick="setAppTheme('light')">
+                <span>☀️</span><span>Light</span>
+              </button>
+              <button type="button" class="theme-seg-btn ${activeTheme === 'dark' ? 'active' : ''}" onclick="setAppTheme('dark')">
+                <span>🌙</span><span>Dark</span>
+              </button>
+            </div>
+
+            <div class="settings-group-label">Accent Colour</div>
+            <div class="accent-grid" role="group" aria-label="Accent colour selection">
+              ${accents.map(a => `
+                <button type="button" class="accent-option-btn ${activeAccent === a.key ? 'active' : ''}" onclick="setAppAccent('${a.key}')">
+                  <span class="accent-swatch" style="background:${a.swatch};"></span>
+                  <span style="flex:1;">${a.label}</span>
+                  ${activeAccent === a.key ? '<span style="color:var(--primary); font-weight:800;">✓</span>' : ''}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="settings-section-card">
+            <div class="card-title">ℹ️ About</div>
+            <div class="about-row">
+              <span style="color:var(--on-surface-muted); font-weight:600;">App Version</span>
+              <span style="font-family:var(--font-mono); font-weight:700; color:var(--primary);">${ROLLSYNC_APP_VERSION}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    window.applyAccent = applyAccent;
+    window.setAppTheme = setAppTheme;
+    window.setAppAccent = setAppAccent;
+    window.renderSettingsPage = renderSettingsPage;
 
 
     function showToast(message, type = 'warning') {
@@ -1013,22 +1188,7 @@ async function handleAuthSubmit(e) {
       if (overlay) overlay.style.display = 'none';
 
       const skaterName = (appState.currentUser && (appState.currentUser.skaterName || appState.currentUser.username)) || 'Skater';
-
       safeSetTextContent('headerSkaterName', skaterName);
-
-      // Clean up standalone header buttons
-      document.querySelectorAll('.theme-toggle-btn, .btn-logout, #themeToggleBtn, #logoutBtn, #btnHeaderProfileIcon, #btnOpenProfileModal').forEach(el => el.remove());
-
-      // Ensure outside click closes header dropdown
-      const userPill = document.querySelector('.user-pill');
-      if (userPill) {
-        document.addEventListener('click', (e) => {
-          if (!userPill.contains(e.target)) {
-            const menu = document.getElementById('headerDropdownMenu');
-            if (menu) menu.classList.remove('active');
-          }
-        });
-      }
 
       const logSkater = document.getElementById('logSkater');
       if (logSkater) logSkater.value = skaterName;
@@ -1044,33 +1204,12 @@ async function handleAuthSubmit(e) {
       setTimeout(syncAllNavGliders, 150);
     }
 
-    function toggleHeaderDropdown(e) {
-      if (e) e.stopPropagation();
-      const menu = document.getElementById('headerDropdownMenu');
-      if (menu) menu.classList.toggle('active');
-    }
-
-    function handleMenuAction(action) {
-      const menu = document.getElementById('headerDropdownMenu');
-      if (menu) menu.classList.remove('active');
-
-      if (action === 'profile') {
-        if (typeof openEditorialProfilePanel === 'function') openEditorialProfilePanel();
-        else if (typeof openSkaterProfileModal === 'function') openSkaterProfileModal();
-      } else if (action === 'theme') {
-        toggleTheme();
-      } else if (action === 'logout') {
-        logout();
-      }
-    }
-
-    window.toggleHeaderDropdown = toggleHeaderDropdown;
-    window.handleMenuAction = handleMenuAction;
-
     function logout() {
+      closeEditorialProfilePanel();
       appState.currentUser = null;
       appState.sessions = [];
       appState.customTricks = [];
+      appState.emergencyContacts = [];
 
       const u = document.getElementById('authUsername');
       if (u) u.value = '';
@@ -1117,7 +1256,6 @@ function updateNavGlider(containerId, gliderId, activeItemSelector) {
 }
 
 function syncAllNavGliders() {
-  updateNavGlider('desktopNavContainer', 'desktopNavGlider', '.desktop-nav-item.active');
   updateNavGlider('mobileBottomNavContainer', 'mobileNavGlider', '.nav-item.active');
 }
 
@@ -1131,7 +1269,8 @@ async function switchTab(tabId, el) {
     log: 'training',
     calc: 'combo-calculator',
     history: 'history',
-    tricks: 'custom-tricks'
+    tricks: 'custom-tricks',
+    settings: 'settings'
   };
   const page = pageMap[tabId];
   if (!page) return;
@@ -1146,18 +1285,11 @@ async function switchTab(tabId, el) {
   if (mobNavEl) {
     mobNavEl.classList.add('active');
   } else {
-    const indexMap = { dashboard: 0, log: 1, history: 2, tricks: 3 };
+    const indexMap = { dashboard: 0, log: 1, history: 2, tricks: 3, settings: 4 };
     const navItems = document.querySelectorAll('.bottom-nav .nav-item');
     if (indexMap[tabId] !== undefined && navItems[indexMap[tabId]]) {
       navItems[indexMap[tabId]].classList.add('active');
     }
-  }
-
-  // Update desktop navigation highlight
-  document.querySelectorAll('.desktop-nav .desktop-nav-item').forEach(n => n.classList.remove('active'));
-  const deskNavEl = document.getElementById(`deskNav-${tabId}`);
-  if (deskNavEl) {
-    deskNavEl.classList.add('active');
   }
 
   // Trigger fluid spring animation to the selected tab
@@ -1167,6 +1299,12 @@ async function switchTab(tabId, el) {
 
   const container = document.getElementById('pageContainer');
   if (!container) return;
+
+  if (tabId === 'settings') {
+    container.dataset.page = 'settings';
+    renderSettingsPage();
+    return;
+  }
 
   try {
     container.innerHTML = `
@@ -1238,9 +1376,11 @@ async function switchTab(tabId, el) {
     if (tabId === 'tricks') renderCustomTricksList();
     if (tabId === 'calc') renderCalcSlots();
 
-    // Re-apply theme after injecting page markup.
-    const theme = document.documentElement.getAttribute('data-theme') || 'dark';
-    applyTheme(theme);
+    // Re-apply theme preference & accent after injecting page markup.
+    const themeMode = (appState.settings && appState.settings.theme) || localStorage.getItem('slalom_theme_mode') || 'dark';
+    const accentKey = (appState.settings && appState.settings.accent) || localStorage.getItem('slalom_accent_color') || 'original';
+    applyTheme(themeMode);
+    applyAccent(accentKey);
   } catch (error) {
     console.error('Page load error:', error);
     container.innerHTML = `<div class="glass-card empty-state"><div class="empty-icon">⚠️</div><div class="empty-text">Could not load this section. Please run the project through a local web server such as VS Code Live Server.</div></div>`;
