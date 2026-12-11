@@ -213,7 +213,7 @@
                       <span class="badge badge-combo">Combo Sequence</span> <span class="badge badge-family">Fam ${s.family || 'Custom'}</span>
                     </div>
                   </div>
-                  <span class="badge" style="background:${calculatedRate >= 80 ? 'var(--primary-soft)' : 'rgba(245, 158, 11, 0.15)'}; color:${calculatedRate >= 80 ? 'var(--primary)' : '#fbbf24'}; border: 1px solid ${calculatedRate >= 80 ? 'var(--primary-border)' : 'rgba(245, 158, 11, 0.3)'}">
+                  <span class="badge" style="background:${calculatedRate >= 80 ? 'var(--primary-soft)' : 'rgba(245, 158, 11, 0.15)'}; color:${calculatedRate >= 80 ? 'var(--primary)' : 'var(--badge-amber-text)'}; border: 1px solid ${calculatedRate >= 80 ? 'var(--primary-border)' : 'rgba(245, 158, 11, 0.32)'}">
                     ${calculatedRate}% Success
                   </span>
                 </div>
@@ -235,7 +235,7 @@
                     <span class="badge badge-category">${s.category}</span> <span class="badge badge-family">Fam ${s.family}</span>
                   </div>
                 </div>
-                <span class="badge" style="flex-shrink:0; background:${calculatedRate >= 80 ? 'var(--primary-soft)' : 'rgba(245, 158, 11, 0.15)'}; color:${calculatedRate >= 80 ? 'var(--primary)' : '#fbbf24'}; border: 1px solid ${calculatedRate >= 80 ? 'var(--primary-border)' : 'rgba(245, 158, 11, 0.3)'}">
+                <span class="badge" style="flex-shrink:0; background:${calculatedRate >= 80 ? 'var(--primary-soft)' : 'rgba(245, 158, 11, 0.15)'}; color:${calculatedRate >= 80 ? 'var(--primary)' : 'var(--badge-amber-text)'}; border: 1px solid ${calculatedRate >= 80 ? 'var(--primary-border)' : 'rgba(245, 158, 11, 0.32)'}">
                   ${calculatedRate}% Success
                 </span>
               </div>
